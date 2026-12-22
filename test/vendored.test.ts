@@ -99,4 +99,26 @@ describe('web-static skeleton & vendored @field-kit/design integrity', () => {
     }).trim();
     expect(wfOut).toBe('PASS');
   });
+
+  it('verifies public/sample/manifest.json SHA-256 and byte-length inventory', () => {
+    const sampleDir = join(ROOT, 'public/sample');
+    const manifest = JSON.parse(
+      readFileSync(join(sampleDir, 'manifest.json'), 'utf8'),
+    ) as {
+      schema: string;
+      files: Array<{ path: string; bytes: number; sha256: string }>;
+    };
+    expect(manifest.schema).toBe('portal.sample-manifest.v1');
+    expect(manifest.files.map((f) => f.path).sort()).toEqual([
+      'sample-replay-projection.v1.json',
+      'sample-sandbox.v1.json',
+      'support-policy.v1.json',
+    ]);
+    for (const item of manifest.files) {
+      const abs = join(sampleDir, item.path);
+      expect(existsSync(abs)).toBe(true);
+      expect(readFileSync(abs).byteLength).toBe(item.bytes);
+      expect(sha256File(abs)).toBe(item.sha256);
+    }
+  });
 });

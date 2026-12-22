@@ -1,0 +1,20 @@
+{
+  "schema": "portal.sample-manifest.v1",
+  "files": [
+    {
+      "path": "sample-replay-projection.v1.json",
+      "bytes": 60106,
+      "sha256": "128c1207c837e4ee6c62135e3e43f9df706bde40fc6e539b60a029cc60f72738"
+    },
+    {
+      "path": "sample-sandbox.v1.json",
+      "bytes": 35118,
+      "sha256": "83b34422305e91923a36061731461ee05e5db1fcd65c164e6bc91c9171f720d5"
+    },
+    {
+      "path": "support-policy.v1.json",
+      "bytes": 340,
+      "sha256": "26c4399f7ccf2b47cc7e509ffcc37d9e20f37888f7af7b194c0b23a68373f195"
+    }
+  ]
+}
