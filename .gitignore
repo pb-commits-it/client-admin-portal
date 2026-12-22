@@ -2,4 +2,9 @@
 .venv/
 .toolchain/
 node_modules/
-.build/
+/.build/
+/dist/
+/coverage/
+/.cache/
+__pycache__/
+*.py[cod]

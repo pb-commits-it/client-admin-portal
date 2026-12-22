@@ -1,0 +1,189 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" width="100%" role="img" aria-labelledby="p12-arch-t p12-arch-d">
+  <title id="p12-arch-t">Project 12 client-admin-portal: static dual-adapter architecture</title>
+  <desc id="p12-arch-d">Three lanes. Lane 1, Visitor browser at /support/client-admin-portal/: prerendered HTML and Preact islands with strict CSP, text-node-only rendering, per-panel adapter router, SSE event fold, WebCrypto SHA-256 bundle verifier, and fail-closed mutation guard. Lane 2, Same-origin connected upstreams behind nginx: Project 7 durable-approval-gate API v1 over Unix socket with field_visitor SameSite=Strict cookie and Origin check, plus Project 10 shadow-replay-harness immutable content-addressed bundles. Lane 3, Standalone and degraded mode: bundled static sample fixtures in public/sample/, explicit standalone banner, disabled mutations, and clean-clone web-static CI with zero sibling repositories.</desc>
+  <style>
+    .bg{fill:#f3f3f0}
+    .grid{stroke:rgba(21,26,24,.05);stroke-width:1}
+    .lane{font:800 20px "Big Shoulders","Arial Narrow",sans-serif;fill:#151a18;letter-spacing:.02em}
+    .lsub{font:400 10.5px "Martian Mono",ui-monospace,monospace;fill:#434e49;letter-spacing:.02em}
+    .box{fill:#ffffff;stroke:#151a18;stroke-width:2}
+    .box2{fill:#f8f9f5;stroke:#151a18;stroke-width:1.6}
+    .hold{fill:#fbe9a8;stroke:#151a18;stroke-width:2}
+    .hold-strong{fill:#f2c12e;stroke:#151a18;stroke-width:2}
+    .green{fill:#1e4a3a;stroke:#151a18;stroke-width:2}
+    .stop{fill:#fff5f4;stroke:#8f1b0f;stroke-width:2}
+    .dash{fill:rgba(21,26,24,.025);stroke:#434e49;stroke-width:1.8;stroke-dasharray:8 5}
+    .bh{font:800 16.5px "Big Shoulders","Arial Narrow",sans-serif;fill:#151a18;letter-spacing:.02em}
+    .bhw{font:800 16.5px "Big Shoulders","Arial Narrow",sans-serif;fill:#ffffff;letter-spacing:.02em}
+    .bhs{font:800 16.5px "Big Shoulders","Arial Narrow",sans-serif;fill:#8f1b0f;letter-spacing:.02em}
+    .t{font:400 12.5px "Barlow",system-ui,sans-serif;fill:#151a18}
+    .tw{font:400 12.5px "Barlow",system-ui,sans-serif;fill:#e6eee9}
+    .m{font:400 10.2px "Martian Mono",ui-monospace,monospace;fill:#2b332f}
+    .mw{font:400 10.2px "Martian Mono",ui-monospace,monospace;fill:#cfe0d6}
+    .ms{font:500 10.2px "Martian Mono",ui-monospace,monospace;fill:#8f1b0f}
+    .ar{fill:none;stroke:#151a18;stroke-width:1.9;marker-end:url(#arr)}
+    .arg{fill:none;stroke:#1e4a3a;stroke-width:2.2;marker-end:url(#arrg)}
+    .arh{fill:none;stroke:#574100;stroke-width:2;stroke-dasharray:6 4;marker-end:url(#arrh)}
+    .n{fill:#f2c12e;stroke:#151a18;stroke-width:2}
+    .nt{font:600 12px "Martian Mono",ui-monospace,monospace;fill:#151a18}
+  </style>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#151a18"/>
+    </marker>
+    <marker id="arrg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#1e4a3a"/>
+    </marker>
+    <marker id="arrh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#574100"/>
+    </marker>
+    <pattern id="gp" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M24 0H0V24" class="grid" fill="none"/>
+    </pattern>
+  </defs>
+
+  <rect class="bg" width="1200" height="760"/>
+  <rect fill="url(#gp)" width="1200" height="760"/>
+
+  <!-- ================= LANE 1: VISITOR BROWSER ================= -->
+  <circle class="n" cx="38" cy="34" r="14"/><text class="nt" x="38" y="38" text-anchor="middle">1</text>
+  <text class="lane" x="62" y="41">VISITOR BROWSER · STATIC PORTAL SPA</text>
+  <text class="lsub" x="24" y="64">/support/client-admin-portal/ · no own daemon · connect-src 'self'</text>
+
+  <rect class="green" x="24" y="80" width="368" height="96"/>
+  <text class="bhw" x="40" y="105">PRERENDERED SHELL + PREACT ISLANDS</text>
+  <text class="tw" x="40" y="125">4 screens: Overview · Queue · Replay Gate · Traces</text>
+  <text class="mw" x="40" y="145">TypeScript + Preact + Vite · @field-kit/design</text>
+  <text class="mw" x="40" y="162">Text nodes only (never innerHTML) · 0 silent GET mints</text>
+
+  <path class="ar" d="M208 176 V198"/>
+
+  <rect class="box" x="24" y="200" width="368" height="92"/>
+  <text class="bh" x="40" y="224">PER-PANEL DUAL ADAPTER ROUTER (D2)</text>
+  <text class="t" x="40" y="244">Queue/Config panel (#7) &amp; Replay/Trace panel (#10)</text>
+  <text class="m" x="40" y="264">independent health · 404 / 502 / offline degrades</text>
+  <text class="m" x="40" y="280">fail-closed per panel to SampleStandaloneAdapter</text>
+
+  <path class="ar" d="M116 292 V318"/>
+  <path class="ar" d="M300 292 V318"/>
+
+  <rect class="box2" x="24" y="320" width="176" height="132"/>
+  <text class="bh" x="36" y="344">SSE EVENT FOLD (D4)</text>
+  <text class="m" x="36" y="362">GET api/v1/events</text>
+  <text class="t" x="36" y="382">Ordered &lt;gen&gt;:&lt;seq&gt;</text>
+  <text class="t" x="36" y="400">queue, receipts, totals</text>
+  <text class="m" x="36" y="420">reconciled vs actions</text>
+  <text class="m" x="36" y="436">out-of-order = halt</text>
+
+  <rect class="box2" x="216" y="320" width="176" height="132"/>
+  <text class="bh" x="228" y="344">WEBCRYPTO VERIFY (D5)</text>
+  <text class="m" x="228" y="362">crypto.subtle.digest</text>
+  <text class="t" x="228" y="382">Pins 3 bundle SHAs +</text>
+  <text class="t" x="228" y="400">comparison 326098f2…</text>
+  <text class="m" x="228" y="420">checks release.json &amp;</text>
+  <text class="m" x="228" y="436">manifest file graph</text>
+
+  <path class="ar" d="M116 452 V480"/>
+  <path class="ar" d="M300 452 V480"/>
+
+  <rect class="stop" x="24" y="482" width="368" height="106"/>
+  <text class="bhs" x="40" y="506">FAIL-CLOSED MUTATION &amp; LAUNCH GUARD (D3, D6)</text>
+  <text class="t" x="40" y="526">Approve / Reject / Reset require open #7 gen +</text>
+  <text class="m" x="40" y="545">exact payload_digest + field_visitor + Origin check</text>
+  <text class="ms" x="40" y="563">Disabled in standalone or unauthenticated state</text>
+  <text class="ms" x="40" y="579">Surfaces W5 ambiguity + W6 split-proposal blockers</text>
+
+  <rect class="box2" x="24" y="606" width="368" height="126"/>
+  <text class="bh" x="40" y="630">POLICY V1 INSPECTOR (D7 · READ-ONLY)</text>
+  <text class="t" x="40" y="650">support-policy.v1 · $500.00 (50,000¢) inclusive</text>
+  <text class="m" x="40" y="670">SHA-256: 26c4399f7ccf2b47cc7e509ffcc37d9e…</text>
+  <text class="m" x="40" y="688">Cross-checks #7 /api/v1/config vs #10 method/</text>
+  <text class="m" x="40" y="706">Committed proposals cannot drift mid-generation</text>
+
+  <!-- ================= LANE 2: SAME-ORIGIN UPSTREAMS ================= -->
+  <circle class="n" cx="446" cy="34" r="14"/><text class="nt" x="446" y="38" text-anchor="middle">2</text>
+  <text class="lane" x="470" y="41">CONNECTED UPSTREAMS · SAME ORIGIN</text>
+  <text class="lsub" x="432" y="64">nginx virtual host · no new TCP port · no sibling file access</text>
+
+  <rect class="dash" x="424" y="80" width="368" height="652"/>
+
+  <rect class="box" x="440" y="98" width="336" height="84"/>
+  <text class="bh" x="456" y="122">NGINX EDGE · /support/*</text>
+  <text class="t" x="456" y="142">Serves #12 static release directly from disk</text>
+  <text class="m" x="456" y="160">/support/client-admin-portal/api/* → 404 JSON</text>
+  <text class="m" x="456" y="174">auth_request /_field_session_auth on #7 API</text>
+
+  <rect class="box" x="440" y="210" width="336" height="232"/>
+  <text class="bh" x="456" y="234">PROJECT 7 · DURABLE APPROVAL GATE</text>
+  <text class="m" x="456" y="252">unix:/run/field/durable-approval-gate/app.sock</text>
+  <text class="t" x="456" y="274">POST /session/ → field_visitor cookie</text>
+  <text class="m" x="456" y="292">Path=/; Secure; HttpOnly; SameSite=Strict</text>
+  <text class="m" x="456" y="310">Exact Origin header check on every POST</text>
+  <text class="t" x="456" y="332">/support/durable-approval-gate/api/v1/:</text>
+  <text class="m" x="456" y="350">sandbox · actions · approve · reject · reset</text>
+  <text class="m" x="456" y="368">ledger · receipts · worker · config · events</text>
+  <text class="m" x="456" y="390">Exclusive SQLite per (sandbox_id, generation)</text>
+  <text class="ms" x="456" y="410">#12 never opens #7 SQLite files or sockets</text>
+  <text class="m" x="456" y="428">Seed: client-a-support-desk v1 (325d9914…)</text>
+
+  <rect class="green" x="440" y="468" width="336" height="246"/>
+  <text class="bhw" x="456" y="492">PROJECT 10 · SHADOW REPLAY BUNDLES</text>
+  <text class="mw" x="456" y="510">/support/shadow-replay-harness/ (immutable static)</text>
+  <text class="tw" x="456" y="532">3 recorded runs (300 held-out tickets each):</text>
+  <text class="mw" x="456" y="552">Qwen3-14B: 27f38100… (75.3% ok / 12.0% wrong)</text>
+  <text class="mw" x="456" y="570">Mistral-Nemo: 4762b6ed… (34.0% ok / 14.3% wrong)</text>
+  <text class="mw" x="456" y="588">Qwen3-8B: 236da7c0… (40.0% ok / 34.3% wrong)</text>
+  <text class="mw" x="456" y="610">comparisons/latest.json: 326098f2…</text>
+  <text class="mw" x="456" y="628">walkthrough example: abdbb142…</text>
+  <text class="tw" x="456" y="652">Recorded on one 12 GB RTX 5070 (Q4_K_M)</text>
+  <text class="mw" x="456" y="672">field.recorded-run.v1 · llm.chat.v1</text>
+  <text class="mw" x="456" y="690">Zero live model inference on public host</text>
+
+  <!-- Arrows between Lane 1 and Lane 2 -->
+  <path class="arg" d="M392 232 H438"/>
+  <path class="arg" d="M200 386 H438"/>
+  <path class="arg" d="M392 410 H414 V556 H438"/>
+
+  <!-- ================= LANE 3: STANDALONE & CI ================= -->
+  <circle class="n" cx="842" cy="34" r="14"/><text class="nt" x="842" y="38" text-anchor="middle">3</text>
+  <text class="lane" x="866" y="41">STANDALONE MODE &amp; CLEAN-CLONE CI</text>
+  <text class="lsub" x="828" y="64">works alone on git clone or when #7 / #10 is offline</text>
+
+  <rect class="hold-strong" x="824" y="80" width="352" height="96"/>
+  <text class="bh" x="840" y="105">EXPLICIT DEGRADED BANNER</text>
+  <text class="m" x="840" y="125">"Sample data · standalone mode —</text>
+  <text class="m" x="840" y="141"> live approval sandbox not connected"</text>
+  <text class="t" x="840" y="162">Shown whenever cloned alone or #7 unreachable</text>
+
+  <path class="arh" d="M392 262 H808 V128 H822"/>
+
+  <rect class="hold" x="824" y="198" width="352" height="236"/>
+  <text class="bh" x="840" y="222">SAMPLESTANDALONEADAPTER (STATIC)</text>
+  <text class="m" x="840" y="240">public/sample/ inside client-admin-portal</text>
+  <text class="t" x="840" y="264">1. sample-sandbox.v1.json</text>
+  <text class="m" x="840" y="282">   A-1033..A-1043, #0001..#0007, A-1039 conflict</text>
+  <text class="t" x="840" y="304">2. support-policy.v1.json</text>
+  <text class="m" x="840" y="322">   SHA-256 26c4399f… ($500.00 inclusive)</text>
+  <text class="t" x="840" y="344">3. sample-replay-projection.v1.json</text>
+  <text class="m" x="840" y="362">   Pinned summary + featured step traces</text>
+  <text class="ms" x="840" y="390">Zero fake local ledger mutations:</text>
+  <text class="m" x="840" y="408">Approve / Reject / Reset remain disabled</text>
+  <text class="m" x="840" y="424">Verified against public/sample/manifest.json</text>
+
+  <path class="ar" d="M1000 176 V196"/>
+
+  <rect class="box" x="824" y="458" width="352" height="274"/>
+  <text class="bh" x="840" y="482">REPO &amp; WEB-STATIC CI PROFILE (D1, D8)</text>
+  <text class="m" x="840" y="500">pb-commits-it/client-admin-portal</text>
+  <text class="t" x="840" y="524">• Node 24.8.0 + npm 11.6.0 (no Python bloat)</text>
+  <text class="t" x="840" y="544">• Vendored @field-kit/design + VENDORED.json</text>
+  <text class="t" x="840" y="564">• Clean-clone job: 0 sibling checkouts</text>
+  <text class="t" x="840" y="584">• Dual-mode Vitest + contract suite:</text>
+  <text class="m" x="840" y="602">  (a) mock #7 API + #10 bundle + tamper reject</text>
+  <text class="m" x="840" y="618">  (b) offline standalone fallback + disabled btns</text>
+  <text class="t" x="840" y="640">• Headless UI gate (1440×900 &amp; 390×844):</text>
+  <text class="m" x="840" y="658">  0px overflow · 0 serious/critical axe · labels</text>
+  <text class="t" x="840" y="680">• 40-hex Action SHAs · contents: read · gitleaks</text>
+  <text class="m" x="840" y="700">• Release-tag clearance receipt verification</text>
+  <text class="m" x="840" y="718">• JS bytes &amp; Lighthouse mobile: to be measured</text>
+</svg>
