@@ -67,4 +67,25 @@ describe('README.md, docs/case-study-draft.md, and public-text honesty invariant
     expect(tracesHtml).toContain('PROP-001');
     expect(tracesHtml).toContain('PROP-002');
   });
+
+  it('verifies every percentage-with-fraction cell in README.md and docs/case-study-draft.md uses /300 denominator and matches pct (M3)', () => {
+    for (const rel of ['README.md', 'docs/case-study-draft.md']) {
+      const text = readFileSync(join(ROOT, rel), 'utf8');
+      const re = /(\d+\.\d+)%`?\*?\*?\s*\(`?(\d+)\s*\/\s*(\d+)/g;
+      let match: RegExpExecArray | null;
+      let checked = 0;
+      while ((match = re.exec(text)) !== null) {
+        const pct = Number(match[1]);
+        const num = Number(match[2]);
+        const den = Number(match[3]);
+        expect(den, `unexpected denominator in ${rel}: ${match[0]}`).toBe(300);
+        expect(
+          Number(((num / den) * 100).toFixed(1)),
+          `rate mismatch in ${rel}: ${match[0]}`,
+        ).toBe(pct);
+        checked += 1;
+      }
+      expect(checked).toBeGreaterThanOrEqual(9);
+    }
+  });
 });

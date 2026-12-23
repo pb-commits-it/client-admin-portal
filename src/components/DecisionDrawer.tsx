@@ -64,6 +64,10 @@ export function DecisionDrawer(props: {
 
       <div>
         <h3 className="h-3">Order line &amp; refundable capacity</h3>
+        <p className="note mt-4">
+          Seed line metadata (<code className="mono">client-a-support-desk</code> v1) with
+          live ledger credit &amp; reservation deduction.
+        </p>
         <dl className="kv-list mt-8">
           <div>
             <dt>Account</dt>

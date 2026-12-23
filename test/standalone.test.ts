@@ -75,8 +75,27 @@ describe('SampleStandaloneAdapter & independent per-panel router degradation', (
     expect(stateA.gateMode).toBe('standalone_sample');
     expect(stateA.standaloneBannerVisible).toBe(true);
     expect(stateA.mutationsEnabled).toBe(false);
-    expect(stateA.replayMode).toBe('verified_remote');
-    expect(stateA.replayProvenance.headline).toContain('Recorded model runs (2026-12-19)');
+    expect(stateA.replayMode).toBe('verified_mock');
+    expect(stateA.replayProvenance.headline).toBe(
+      'Loopback mock #10 · synthetic bundles built from sample projection',
+    );
+    expect(stateA.replayProvenance.badge).toBe('Mock #10');
+    expect(stateA.replayProvenance.headline).not.toContain('Recorded model runs');
+
+    // Case A2: Non-mock pins return verified_remote with Recorded model runs strip
+    const remotePins = {
+      ...(replayOnly.replayPins as unknown as ReplayPinsSpec),
+      mock_loopback: false,
+    };
+    const routerRemote = new PortalAdapterRouter({
+      origin: replayOnly.origin,
+      replayPins: remotePins,
+      fetchFn: makeLocalSampleAndUpstreamFetch(replayOnly.origin),
+    });
+    const stateRemote = await routerRemote.initialize();
+    expect(stateRemote.replayMode).toBe('verified_remote');
+    expect(stateRemote.replayProvenance.badge).toBe('Verified #10');
+    expect(stateRemote.replayProvenance.headline).toContain('Recorded model runs (2026-12-19)');
 
     // Case B: #10 returns HTTP 200 with tampered bytes -> fails closed with integrity_error, never masks with sample!
     const tampered = await startMockUpstreams({
@@ -96,5 +115,76 @@ describe('SampleStandaloneAdapter & independent per-panel router degradation', (
     expect(stateB.replayMode).toBe('integrity_error');
     expect(stateB.replayDataset).toBeNull();
     expect(stateB.replayError).toContain('SHA-256 mismatch');
+  });
+
+  it('degrades fail-closed on HTTP 404, 502, and 503 upstream responses with zero POSTs and honest closed-admission reason (L3, L6)', async () => {
+    for (const status of [404, 502, 503]) {
+      let postCount = 0;
+      const statusFetch: typeof fetch = async (input, init) => {
+        if ((init?.method ?? 'GET').toUpperCase() === 'POST') postCount += 1;
+        const urlStr = String(input);
+        if (urlStr.startsWith('./sample/') || urlStr.startsWith('/sample/')) {
+          const rel = urlStr.replace(/^\.?\//, '');
+          const abs = join(PUBLIC_DIR, rel);
+          return new Response(readFileSync(abs), { status: 200 });
+        }
+        return new Response(JSON.stringify({ error: `upstream_${status}` }), {
+          status,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      };
+      const router = new PortalAdapterRouter({ fetchFn: statusFetch });
+      const st = await router.initialize();
+      expect(postCount).toBe(0);
+      expect(st.gateMode).toBe('standalone_sample');
+      expect(st.replayMode).toBe('standalone_sample');
+      expect(st.standaloneBannerVisible).toBe(true);
+      expect(st.mutationsEnabled).toBe(false);
+    }
+
+    // L3: live_connected with closing admission gives closed-generation reason, never standalone banner text
+    const closingFetch: typeof fetch = async (input) => {
+      const urlStr = String(input);
+      if (urlStr.startsWith('./sample/') || urlStr.startsWith('/sample/')) {
+        const rel = urlStr.replace(/^\.?\//, '');
+        return new Response(readFileSync(join(PUBLIC_DIR, rel)), { status: 200 });
+      }
+      if (urlStr.endsWith('/config')) {
+        return new Response(
+          JSON.stringify({ policy_version: 'v1', threshold_cents: 50000, currency: 'USD', read_only: true, tunables: [] }),
+          { status: 200 },
+        );
+      }
+      if (urlStr.endsWith('/sandbox')) {
+        return new Response(
+          JSON.stringify({
+            sandbox_id: 'sbx-closing',
+            generation: 1,
+            status: 'closing',
+            admission: 'closing',
+            visitor_deadline: '2026-12-19T15:00:00Z',
+            breaker: { failures: 0, opened_at: null },
+            lease: null,
+            policy: { version: 'v1', threshold_cents: 50000 },
+          }),
+          { status: 200 },
+        );
+      }
+      if (urlStr.includes('/actions')) {
+        return new Response(JSON.stringify({ actions: [], next_cursor: null }), { status: 200 });
+      }
+      if (urlStr.includes('/ledger')) {
+        return new Response(JSON.stringify({ entries: [], totals: null, next_after: null }), { status: 200 });
+      }
+      if (urlStr.includes('/receipts')) {
+        return new Response(JSON.stringify({ receipts: [], next_cursor: null }), { status: 200 });
+      }
+      return new Response('404', { status: 404 });
+    };
+    const closingState = await new PortalAdapterRouter({ fetchFn: closingFetch }).initialize();
+    expect(closingState.gateMode).toBe('live_connected');
+    expect(closingState.mutationsEnabled).toBe(false);
+    expect(closingState.mutationDisabledReason).toContain('admission is closing');
+    expect(closingState.mutationDisabledReason).not.toBe(STANDALONE_BANNER_TEXT);
   });
 });

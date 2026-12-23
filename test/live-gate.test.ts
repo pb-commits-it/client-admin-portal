@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { LiveFieldAdapter } from '../src/adapters/live-gate.ts';
+import { describeGateProvenance } from '../src/adapters/router.ts';
+import { createEmptyFoldState } from '../src/domain/fold.ts';
 import { startMockUpstreams } from '../tools/mock-upstreams.mjs';
 
 function makeCookieJarFetch() {
@@ -117,5 +119,82 @@ describe('LiveFieldAdapter contract vs mock #7 durable-approval-gate API v1', ()
     const closedGen = await adapter.approveAction('A-1042', 1, a42.payload_digest);
     expect(closedGen.status).toBe(410);
     expect(closedGen.body.error).toBe('generation_closed');
+  });
+
+  it('folds and reconciles SSE stream for a pre-authenticated visitor (M1) and halts visibly on SSE faults or stalled cursors (L1, L5)', async () => {
+    const upstream = await startMockUpstreams({ preConnectSession: true });
+    running.push(upstream);
+
+    const adapter = new LiveFieldAdapter({
+      origin: upstream.origin,
+      extraHeaders: { Cookie: 'field_visitor=tok-preconnect-1' },
+    });
+    const probe = await adapter.probeInitial();
+    expect(probe.mode).toBe('live_connected');
+    if (probe.mode !== 'live_connected') throw new Error('expected live_connected');
+    expect(probe.foldState.lastSeq).toBe(0);
+
+    await new Promise<void>((resolveReady, rejectReady) => {
+      const timer = setTimeout(() => rejectReady(new Error('SSE fold timeout')), 3000);
+      const unsub = adapter.subscribeEvents(
+        probe.foldState,
+        (updated) => {
+          if (updated.halted) {
+            clearTimeout(timer);
+            unsub();
+            rejectReady(new Error(updated.problems.join('; ')));
+            return;
+          }
+          if (updated.lastSeq === probe.totals.last_event_seq) {
+            clearTimeout(timer);
+            unsub();
+            resolveReady();
+          }
+        },
+        undefined,
+        { actions: probe.actions, totals: probe.totals },
+      );
+    });
+
+    expect(probe.foldState.lastSeq).toBe(31);
+    expect(probe.foldState.halted).toBe(false);
+    expect(probe.foldState.actions.get('A-1042')?.payload_digest).toBe(
+      '0b1d07fe0d4dcfe0a377d5deeabbc02c6c291f07be983427f40ac2d6bd24c06f',
+    );
+
+    // L1: Missing id or malformed JSON in SSE stream halts fold and switches provenance strip to red Fold halted
+    const badStreamAdapter = new LiveFieldAdapter({
+      fetchFn: async () =>
+        new Response('event: action.proposed\ndata: {"seq":1,"generation":1}\n\n', {
+          status: 200,
+          headers: { 'Content-Type': 'text/event-stream' },
+        }),
+    });
+    const badFold = createEmptyFoldState(1);
+    await new Promise<void>((done) => {
+      badStreamAdapter.subscribeEvents(badFold, () => done());
+    });
+    expect(badFold.halted).toBe(true);
+    expect(badFold.problems[0]).toContain('Missing or invalid SSE event id');
+    const haltedStrip = describeGateProvenance('live_connected', probe.sandbox, 5, true);
+    expect(haltedStrip.dotTone).toBe('red');
+    expect(haltedStrip.badge).toBe('Fold halted');
+
+    // L5: Stalled pagination cursor throws instead of looping forever
+    const stalledAdapter = new LiveFieldAdapter({
+      fetchFn: async () =>
+        new Response(
+          JSON.stringify({
+            sandbox_id: 'sbx-1',
+            generation: 1,
+            actions: [probe.actions[0]],
+            next_cursor: 'A-1033',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+    });
+    await expect(stalledAdapter.fetchAllActions(1)).rejects.toThrow(
+      /actions_pagination_stalled_at_A-1033/,
+    );
   });
 });

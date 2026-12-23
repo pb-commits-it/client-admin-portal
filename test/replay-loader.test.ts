@@ -57,8 +57,19 @@ describe('VerifiedReplayLoader WebCrypto SHA-256 & allowlist verification', () =
       fetchFn: trackedFetch,
     });
     const out = await loader.load();
-    expect(out.status).toBe('verified_remote');
-    if (out.status !== 'verified_remote') throw new Error('expected verified_remote');
+    expect(out.status).toBe('verified_mock');
+    if (out.status !== 'verified_mock') throw new Error('expected verified_mock');
+
+    const mockPins = upstream.replayPins as unknown as ReplayPinsSpec;
+    expect(out.dataset.source_mode).toBe('verified_mock');
+    expect(out.dataset.comparison_sha256).toBe(mockPins.comparison.sha256);
+    expect(out.dataset.commitments_sha256).toBe(mockPins.commitments.sha256);
+    expect(out.dataset.models[0].manifest_sha256).toBe(
+      mockPins.models[0].manifest_sha256,
+    );
+    expect(out.dataset.models[0].manifest_sha256).not.toBe(
+      DEFAULT_REPLAY_PINS.models[0].manifest_sha256,
+    );
 
     expect(out.dataset.models).toHaveLength(3);
     expect(out.dataset.featured_traces.map((t) => t.ticket_id)).toContain('T-0251');

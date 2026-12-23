@@ -43,7 +43,7 @@ function isExpectedProbeNoise(mode, text) {
   return mode === 'standalone' || text.includes('401');
 }
 
-async function auditModeScreens(browser, mode, baseUrl, outDir, failures) {
+async function auditModeScreens(browser, mode, baseUrl, outDir, failures, replayPins = null) {
   const ctx = await browser.createBrowserContext();
   const rows = [];
   try {
@@ -76,10 +76,9 @@ async function auditModeScreens(browser, mode, baseUrl, outDir, failures) {
       await page.evaluate(() => document.fonts.ready);
 
       if (mode === 'connected') {
-        await page.waitForFunction(() => {
-          const el = document.querySelector('.prov-strip [data-prov$="headline"]');
-          return el && /Live sandbox ready|Sandbox connected|Recorded model runs/i.test(el.textContent ?? '');
-        }, { timeout: 5000 });
+        await page.waitForSelector('#main[data-replay-mode="verified_mock"]', {
+          timeout: 5000,
+        });
       } else {
         await page.waitForSelector('#standalone-banner', { timeout: 5000 });
       }
@@ -87,10 +86,10 @@ async function auditModeScreens(browser, mode, baseUrl, outDir, failures) {
       const dom = await page.evaluate(pageDomAuditFn);
       const factErrors = dom.facts
         .filter((f) => {
-          const want = expectedFactValue(f.key);
+          const want = expectedFactValue(f.key, mode === 'connected' ? replayPins : null);
           return want === null || !f.text.includes(want);
         })
-        .map((f) => `${f.key}: "${f.text}" != "${expectedFactValue(f.key)}"`);
+        .map((f) => `${f.key}: "${f.text}" != "${expectedFactValue(f.key, mode === 'connected' ? replayPins : null)}"`);
 
       await page.screenshot({
         path: join(outDir, `${mode}-${scr.name}-${sz.w}.png`),
@@ -106,12 +105,15 @@ async function auditModeScreens(browser, mode, baseUrl, outDir, failures) {
       let honestyOk = true;
       if (mode === 'standalone') {
         const badLiveClaim = dom.provHeadlines.some((h) =>
-          /Sandbox connected|Recorded model runs/i.test(h),
+          /Sandbox connected|Recorded model runs|Loopback mock #10/i.test(h),
         );
         const allMutDisabled = dom.mutButtons.every((b) => b.disabled);
         honestyOk = dom.standaloneBannerVisible && !badLiveClaim && allMutDisabled;
       } else {
-        honestyOk = !dom.standaloneBannerVisible;
+        const falseRecordedClaim = dom.provHeadlines.some((h) =>
+          /Recorded model runs/i.test(h),
+        );
+        honestyOk = !dom.standaloneBannerVisible && !falseRecordedClaim;
       }
 
       const ok =
@@ -162,8 +164,14 @@ async function runInteractiveChecks(browser, upstream, failures, outDir) {
   if (filterAudit.rows !== 1 || filterAudit.ls !== 0 || filterAudit.ss !== 0 || filterAudit.cookie !== '' || page.url() !== urlBefore || reqsDuringFilter.length !== 0) {
     failures.push(`Ephemeral RAM filter check failed: ${JSON.stringify({ filterAudit, reqsDuringFilter })}`);
   }
-  await page.click('#queue-ram-filter', { clickCount: 3 });
-  await page.keyboard.press('Backspace');
+  await page.evaluate(() => {
+    const inp = document.querySelector('#queue-ram-filter');
+    if (inp instanceof HTMLInputElement) {
+      inp.value = '';
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  });
+  await page.waitForSelector('[data-action-id="A-1043"]', { timeout: 5000 });
 
   await page.click('[data-action="connect-sandbox"]');
   await page.waitForFunction(
@@ -176,8 +184,34 @@ async function runInteractiveChecks(browser, upstream, failures, outDir) {
     { timeout: 5000 },
   );
     await page.screenshot({ path: join(outDir, 'connected-queue-approved-1440.png') });
+
+    // Verify M1: navigating to overview.html with an existing field_visitor cookie subscribes SSE fold on load!
+    const ovPage = await ctx.newPage();
+    await ovPage.setViewport({ width: 1440, height: 900 });
+    await ovPage.goto(`${upstream.portalUrl}overview.html`, { waitUntil: 'load' });
+    await ovPage.waitForFunction(
+      () =>
+        document.querySelector('[data-prov="gate-headline"]')?.textContent?.includes('Sandbox connected') &&
+        document.querySelector('[data-fact="gate.waiting_count"]')?.textContent?.trim() === '1',
+      { timeout: 5000 },
+    );
+    // Reject A-1043 on queue page and verify overview page updates via its live SSE subscription!
+    await page.bringToFront();
+    await page.click('[data-action-id="A-1043"]');
+    await page.waitForSelector('[data-action="reject-selected"]:not([disabled])', { timeout: 5000 });
+    await page.click('[data-action="reject-selected"]');
+    await ovPage.bringToFront();
+    await ovPage.waitForFunction(
+      () => document.querySelector('[data-fact="gate.waiting_count"]')?.textContent?.trim() === '0',
+      { timeout: 5000 },
+    );
+    await ovPage.close();
     await page.close();
-    return { ramFilterZeroWrites: true, approvedA1042LedgerDisplay: '$3,711.75' };
+    return {
+      ramFilterZeroWrites: true,
+      approvedA1042LedgerDisplay: '$3,711.75',
+      crossPageSseFoldVerified: true,
+    };
   } finally {
     await ctx.close();
   }
@@ -189,6 +223,7 @@ async function runLighthouseSuite(browser, outDir, failures) {
     enableGate: true,
     enableReplay: true,
     preConnectSession: true,
+    endSseAfterCatchup: true,
   });
   const wsPort = Number(new URL(browser.wsEndpoint()).port);
   const results = [];
@@ -254,7 +289,14 @@ async function main() {
   });
 
   try {
-    const connectedChecks = await auditModeScreens(browser, 'connected', connected.portalUrl, outDir, failures);
+    const connectedChecks = await auditModeScreens(
+      browser,
+      'connected',
+      connected.portalUrl,
+      outDir,
+      failures,
+      connected.replayPins,
+    );
     if (connected.stats.sessionMints !== 0) {
       failures.push(`Initial GET loads minted ${connected.stats.sessionMints} sessions`);
     }

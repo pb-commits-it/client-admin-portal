@@ -47,7 +47,7 @@ export function QueueView(props: {
         barNote={`Sandbox gen ${state.sandbox.generation} · ${state.totals.states.Waiting} held >= $500.00`}
         connectedDot={state.gateMode === 'live_connected'}
       />
-      <main id="main">
+      <main id="main" data-gate-mode={state.gateMode} data-replay-mode={state.replayMode}>
         {state.standaloneBannerVisible && (
           <StandaloneBanner bannerText={state.standaloneBannerText} />
         )}

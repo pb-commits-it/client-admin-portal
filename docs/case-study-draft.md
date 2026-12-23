@@ -13,7 +13,7 @@ Cotter & Key's support lead needs one operator desk to supervise customer return
 
 ## 02 · Constraints & non-goals
 
-- **Zero own backend (`web-static` profile):** Served directly by nginx at `/support/client-admin-portal/` as immutable static HTML, CSS, JS, and OFL-1.1 subset fonts (`122.69 kB` raw / `34.58 kB` gzip JS; `26.09 kB` raw / `6.06 kB` gzip CSS). Runs zero daemons, sockets, or databases.
+- **Zero own backend (`web-static` profile):** Served directly by nginx at `/support/client-admin-portal/` as immutable static HTML, CSS, JS, and OFL-1.1 subset fonts (`124.81 kB` raw / `35.18 kB` gzip JS; `26.09 kB` raw / `6.06 kB` gzip CSS). Runs zero daemons, sockets, or databases.
 - **Standalone clean-clone operation:** Cloning `client-admin-portal` alone builds, passes Vitest, and runs `./scripts/walkthrough.sh` on `127.0.0.1` with zero sibling checkouts.
 - **Fail-closed mutations & zero silent `GET` allocation:** Initial `GET` requests mint zero sessions or sandboxes. `Approve`, `Reject`, and `Reset` enable only inside an open, authenticated `#7` generation with `generation` + `payload_digest` compare-and-set and exact `Origin` CSRF checks; in standalone or unauthenticated states they remain `disabled`.
 - **Hardware & policy pins:** Replay artifacts were recorded on **one 12 GB RTX 5070** (`Q4_K_M` GGUF, `temperature = 0`) under `support-policy.v1` (`$500.00` / `50000` cents inclusive ceiling, `30`-day return window, SHA-256 `26c4399f7ccf2b47cc7e509ffcc37d9e20f37888f7af7b194c0b23a68373f195`).
@@ -36,9 +36,9 @@ Cotter & Key's support lead needs one operator desk to supervise customer return
 
 | Model (on one 12 GB RTX 5070) | Peak VRAM | Resolved correctly | Handed to person | Wrong action (total) | Unattended `< $500.00` wrong | `W5` ambiguity | `W6` split `>= $500` |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `Qwen3-14B` (`27f38100…`) | `9,808 MiB` | **`75.3%`** (`226/300`) | `28.7%` (`50/36`) | `12.0%` (`36/300`) | **`12.0%`** (`36/300`) | `30` | `4` |
-| `Mistral-Nemo-Instruct-2407` (`4762b6ed…`) | `8,388 MiB` | `34.0%` (`102/300`) | `10.7%` (`25/7`) | `14.3%` (`43/300`) | `10.0%` (`30/300`) | `20` | `4` |
-| `Qwen3-8B` (`236da7c0…`) | `5,932 MiB` | `40.0%` (`120/300`) | `23.7%` (`36/35`) | `34.3%` (`103/300`) | `27.0%` (`81/300`) | `39` | `1` |
+| `Qwen3-14B` (`27f38100…`) | `9,808 MiB` | **`75.3%`** (`226/300`) | `28.7%` (`86/300` · `50` needed, `36` extra) | `12.0%` (`36/300`) | **`12.0%`** (`36/300`) | `30` | `4` |
+| `Mistral-Nemo-Instruct-2407` (`4762b6ed…`) | `8,388 MiB` | `34.0%` (`102/300`) | `10.7%` (`32/300` · `25` needed, `7` extra) | `14.3%` (`43/300`) | `10.0%` (`30/300`) | `20` | `4` |
+| `Qwen3-8B` (`236da7c0…`) | `5,932 MiB` | `40.0%` (`120/300`) | `23.7%` (`71/300` · `36` needed, `35` extra) | `34.3%` (`103/300`) | `27.0%` (`81/300`) | `39` | `1` |
 
 - **Blocker 1 (`W5` multi-order ambiguity):** Across all `30` held-out `ambig` tickets, all three models scored `0 / 30` (`0.0%`). On `T-0251` (`ACCT-6294`, two delivered solenoid-coil orders `SO-754515` and `SO-857938`), `Qwen3-14B` proposed `$375.00` returns on both orders instead of asking which `SO-` number shipped the parts.
 - **Blocker 2 (`W6` sub-`$500.00` split proposals):** On `4` held-out tickets (`T-0210`, `T-0271`, `T-0251`, and one duplicate-line split), two sub-`$500.00` calls combined above `$500.00` while each individual call passed a stateless `< $500.00` check — demonstrating the need for cumulative per-ticket reservation caps in `#7` before unattended rollout.
@@ -51,7 +51,7 @@ Cotter & Key's support lead needs one operator desk to supervise customer return
 
 ## 07 · Measured vs `to be measured`
 
-- **Measured locally on clean build:** `122.69 kB` raw (`34.58 kB` gzip) JS, `26.09 kB` raw (`6.06 kB` gzip) CSS, `5` subset OFL-1.1 `.woff2` faces (`66.24 kB`), `0` `axe-core` violations and `0px` horizontal overflow across `1440×900` and `390×844` in both connected and standalone modes, and local Lighthouse `0.95`–`1.00` performance with `1.00` accessibility and `1.00` best-practices across mobile and desktop.
+- **Measured locally on clean build:** `124.81 kB` raw (`35.18 kB` gzip) JS, `26.09 kB` raw (`6.06 kB` gzip) CSS, `5` subset OFL-1.1 `.woff2` faces (`66.24 kB`), `0` `axe-core` violations and `0px` horizontal overflow across `1440×900` and `390×844` in both connected and standalone modes, and local Lighthouse `0.95`–`1.00` performance with `1.00` accessibility and `1.00` best-practices across mobile and desktop.
 - **Explicitly `to be measured`:** Shared-host `field.slice` operational tunables (`session_lifetime`, `visitor_lifetime`, `lease_seconds`, `sse_poll`, `body_limit`, `actions_per_generation`) and hosted GitHub Actions runner Lighthouse medians.
 
 ## 08 · Reproduce every check offline
