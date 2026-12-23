@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
 cd "$(dirname -- "$0")/.."
 python3 scripts/check_workflows.py
 test "$(npm --version)" = "11.6.0"
