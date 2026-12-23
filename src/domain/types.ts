@@ -15,6 +15,7 @@ export type GateConnectionMode =
 
 export type ReplayConnectionMode =
   | 'verified_remote'
+  | 'verified_mock'
   | 'standalone_sample'
   | 'integrity_error';
 
@@ -217,7 +218,7 @@ export interface FeaturedTrace {
 }
 
 export interface ReplayDataset {
-  source_mode: 'verified_remote' | 'standalone_sample';
+  source_mode: 'verified_remote' | 'verified_mock' | 'standalone_sample';
   hardware: string;
   quantization: string;
   recorded_date: string;

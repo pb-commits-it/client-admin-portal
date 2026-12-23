@@ -71,7 +71,27 @@ for (const c of sampleRep.categories) {
   FACT_MAP[`cat.${c.key}.held_out`] = String(c.held_out);
 }
 
-export function expectedFactValue(key) {
+export function expectedFactValue(key, replayPinsOverride = null) {
+  if (replayPinsOverride) {
+    const mMap = Object.fromEntries(
+      (replayPinsOverride.models ?? []).map((m) => [m.model_id, m.manifest_sha256]),
+    );
+    if (key === 'replay.comp_sha_short') {
+      return `${replayPinsOverride.comparison.sha256.slice(0, 12)}…`;
+    }
+    if (key === 'replay.commit_sha_short') {
+      return `${replayPinsOverride.commitments.sha256.slice(0, 12)}…`;
+    }
+    if (key === 'replay.q14.sha_short' && mMap['Qwen3-14B']) {
+      return `${mMap['Qwen3-14B'].slice(0, 12)}…`;
+    }
+    if (key === 'replay.nemo.sha_short' && mMap['Mistral-Nemo-Instruct-2407']) {
+      return `${mMap['Mistral-Nemo-Instruct-2407'].slice(0, 12)}…`;
+    }
+    if (key === 'replay.q8.sha_short' && mMap['Qwen3-8B']) {
+      return `${mMap['Qwen3-8B'].slice(0, 12)}…`;
+    }
+  }
   return key in FACT_MAP ? FACT_MAP[key] : null;
 }
 

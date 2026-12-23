@@ -39,7 +39,7 @@ export function OverviewView(props: {
         }
         connectedDot={state.gateMode === 'live_connected'}
       />
-      <main id="main">
+      <main id="main" data-gate-mode={state.gateMode} data-replay-mode={state.replayMode}>
         {state.standaloneBannerVisible && (
           <StandaloneBanner bannerText={state.standaloneBannerText} />
         )}
@@ -369,13 +369,23 @@ export function OverviewView(props: {
             <ul className="pillar-list">
               <li>
                 <span>
-                  Qwen3-14B (<code className="mono">27f38100…</code>)
+                  Qwen3-14B (
+                  <code className="mono">
+                    {q14 ? `${q14.manifest_sha256.slice(0, 8)}…` : '27f38100…'}
+                  </code>
+                  )
                 </span>
-                <strong>75.3% ok · 12.0% wrong</strong>
+                <strong>
+                  {q14?.resolved_pct ?? '75.3%'} ok · {q14?.wrong_pct ?? '12.0%'} wrong
+                </strong>
               </li>
               <li>
                 <span>
-                  Mistral-Nemo (<code className="mono">4762b6ed…</code>)
+                  Mistral-Nemo (
+                  <code className="mono">
+                    {nemo ? `${nemo.manifest_sha256.slice(0, 8)}…` : '4762b6ed…'}
+                  </code>
+                  )
                 </span>
                 <strong>
                   <span data-fact="replay.nemo.resolved_pct">
@@ -390,7 +400,11 @@ export function OverviewView(props: {
               </li>
               <li>
                 <span>
-                  Qwen3-8B (<code className="mono">236da7c0…</code>)
+                  Qwen3-8B (
+                  <code className="mono">
+                    {q8 ? `${q8.manifest_sha256.slice(0, 8)}…` : '236da7c0…'}
+                  </code>
+                  )
                 </span>
                 <strong>
                   <span data-fact="replay.q8.resolved_pct">

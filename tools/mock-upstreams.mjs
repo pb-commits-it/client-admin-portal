@@ -86,6 +86,7 @@ export function startMockUpstreams(options = {}) {
     enableReplay = true,
     tamperReplayModelId = null,
     preConnectSession = false,
+    endSseAfterCatchup = false,
   } = options;
 
   const templateDoc = JSON.parse(
@@ -256,6 +257,10 @@ export function startMockUpstreams(options = {}) {
             if (ev.seq > after) {
               res.write(`id: ${activeGen}:${ev.seq}\nevent: ${ev.kind}\ndata: ${JSON.stringify(ev)}\n\n`);
             }
+          }
+          if (endSseAfterCatchup) {
+            res.end('event: end\ndata: {}\n\n');
+            return;
           }
           sseClients.add(res);
           req.on('close', () => sseClients.delete(res));

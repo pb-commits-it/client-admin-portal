@@ -4,6 +4,7 @@ import {
   createEmptyFoldState,
   deriveFoldTotals,
   parseEventId,
+  reconcileFoldWithSnapshot,
   type FoldState,
 } from '../domain/fold.ts';
 import type {
@@ -199,6 +200,7 @@ export class LiveFieldAdapter {
 
   async fetchAllActions(generation: number): Promise<GateAction[]> {
     const out: GateAction[] = [];
+    const seenCursors = new Set<string>();
     let cursor: string | null = null;
     for (;;) {
       const qs = new URLSearchParams({ generation: String(generation) });
@@ -211,8 +213,13 @@ export class LiveFieldAdapter {
         throw new Error(r.body.error ?? `actions_read_failed_${r.status}`);
       }
       out.push(...r.body.actions);
-      cursor = r.body.next_cursor;
-      if (!cursor) break;
+      const nextCursor = r.body.next_cursor;
+      if (!nextCursor) break;
+      if (r.body.actions.length === 0 || nextCursor === cursor || seenCursors.has(nextCursor)) {
+        throw new Error(`actions_pagination_stalled_at_${nextCursor}`);
+      }
+      seenCursors.add(nextCursor);
+      cursor = nextCursor;
     }
     return out;
   }
@@ -240,12 +247,16 @@ export class LiveFieldAdapter {
       if (r.body.next_after == null) {
         return { entries, totals: r.body.totals };
       }
+      if (r.body.entries.length === 0 || r.body.next_after <= after) {
+        throw new Error(`ledger_pagination_stalled_at_${r.body.next_after}`);
+      }
       after = r.body.next_after;
     }
   }
 
   async fetchAllReceipts(generation: number): Promise<ReceiptRow[]> {
     const out: ReceiptRow[] = [];
+    const seenCursors = new Set<string>();
     let cursor: string | null = null;
     for (;;) {
       const qs = new URLSearchParams({ generation: String(generation) });
@@ -258,8 +269,13 @@ export class LiveFieldAdapter {
         throw new Error(r.body.error ?? `receipts_read_failed_${r.status}`);
       }
       out.push(...r.body.receipts);
-      cursor = r.body.next_cursor;
-      if (!cursor) break;
+      const nextCursor = r.body.next_cursor;
+      if (!nextCursor) break;
+      if (r.body.receipts.length === 0 || nextCursor === cursor || seenCursors.has(nextCursor)) {
+        throw new Error(`receipts_pagination_stalled_at_${nextCursor}`);
+      }
+      seenCursors.add(nextCursor);
+      cursor = nextCursor;
     }
     return out;
   }
@@ -280,13 +296,6 @@ export class LiveFieldAdapter {
 
     const foldState = createEmptyFoldState(g);
     foldState.sandboxId = sandbox.sandbox_id;
-    foldState.lastSeq = ledgerSnap.totals?.last_event_seq ?? 0;
-    for (const act of actions) {
-      foldState.actions.set(act.action_id, { ...act });
-    }
-    foldState.ledgerEntries = [...ledgerSnap.entries];
-    foldState.receipts = [...receipts];
-    foldState.balances = { ...(ledgerSnap.totals?.balances ?? {}) };
 
     return {
       actions,
@@ -295,37 +304,6 @@ export class LiveFieldAdapter {
       totals: ledgerSnap.totals ?? deriveFoldTotals(foldState),
       foldState,
     };
-  }
-
-  async readAvailableEvents(afterSeq: number): Promise<GateEvent[]> {
-    const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), 80);
-    const events: GateEvent[] = [];
-    try {
-      const res = await this.fetchFn(this.resolveUrl(`events?after=${afterSeq}`), {
-        method: 'GET',
-        credentials: 'same-origin',
-        cache: 'no-store',
-        signal: ctl.signal,
-        headers: { Accept: 'text/event-stream', ...this.extraHeaders },
-      });
-      if (!res.ok || !res.body) return [];
-      const parser = new SseStreamParser();
-      const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
-      for (;;) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        for (const frame of parser.push(value)) {
-          if (frame.event === 'end' || frame.event === 'generation') continue;
-          events.push(JSON.parse(frame.data) as GateEvent);
-        }
-      }
-    } catch {
-      /* bounded initial catch-up read aborted after draining queued events */
-    } finally {
-      clearTimeout(timer);
-    }
-    return events;
   }
 
   approveAction(actionId: string, generation: number, payloadDigest: string) {
@@ -359,8 +337,24 @@ export class LiveFieldAdapter {
     foldState: FoldState,
     onUpdate: (next: FoldState) => void,
     onGenerationChange?: (nextGeneration: number) => void,
+    reconcileSnapshot?: {
+      actions: GateAction[];
+      totals: LedgerTotals | null;
+    },
   ): () => void {
     const ctl = new AbortController();
+    const actionMeta = new Map(
+      (reconcileSnapshot?.actions ?? []).map((a) => [a.action_id, a]),
+    );
+    let reconciled = !reconcileSnapshot || (reconcileSnapshot.totals?.last_event_seq ?? 0) === 0;
+
+    const failStream = (reason: string) => {
+      if (ctl.signal.aborted || foldState.halted) return;
+      foldState.halted = true;
+      foldState.problems.push(reason);
+      onUpdate(foldState);
+    };
+
     void (async () => {
       try {
         const res = await this.fetchFn(
@@ -373,38 +367,98 @@ export class LiveFieldAdapter {
             headers: { Accept: 'text/event-stream', ...this.extraHeaders },
           },
         );
-        if (!res.ok || !res.body) return;
+        if (!res.ok || !res.body) {
+          failStream(`SSE stream failed with HTTP ${res.status}`);
+          return;
+        }
         const parser = new SseStreamParser();
         const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
         for (;;) {
           const { value, done } = await reader.read();
-          if (done) break;
+          if (done) {
+            if (!ctl.signal.aborted) {
+              failStream('SSE stream closed unexpectedly');
+            }
+            break;
+          }
+          let updatedInChunk = false;
           for (const frame of parser.push(value)) {
-            if (frame.event === 'end') return;
+            if (frame.event === 'end') {
+              if (updatedInChunk) onUpdate(foldState);
+              return;
+            }
             if (frame.event === 'generation') {
-              const g = Number((JSON.parse(frame.data) as { generation: number }).generation);
-              onGenerationChange?.(g);
+              if (updatedInChunk) {
+                onUpdate(foldState);
+                updatedInChunk = false;
+              }
+              let genPayload: { generation: number };
+              try {
+                genPayload = JSON.parse(frame.data) as { generation: number };
+              } catch {
+                failStream('Malformed SSE generation event JSON');
+                return;
+              }
+              onGenerationChange?.(Number(genPayload.generation));
               continue;
             }
-            const ev = JSON.parse(frame.data) as GateEvent;
             const parsedId = parseEventId(frame.id);
-            if (
-              parsedId &&
-              (parsedId.generation !== ev.generation || parsedId.seq !== ev.seq)
-            ) {
-              foldState.halted = true;
-              foldState.problems.push(
+            if (!parsedId) {
+              failStream(`Missing or invalid SSE event id: ${String(frame.id)}`);
+              return;
+            }
+            let ev: GateEvent;
+            try {
+              ev = JSON.parse(frame.data) as GateEvent;
+            } catch {
+              failStream(`Malformed SSE event JSON at id ${frame.id}`);
+              return;
+            }
+            if (parsedId.generation !== ev.generation || parsedId.seq !== ev.seq) {
+              failStream(
                 `SSE frame id ${frame.id} disagrees with payload ${ev.generation}:${ev.seq}`,
               );
-              onUpdate(foldState);
               return;
             }
             applyGateEvent(foldState, ev);
+            if (ev.action_id && actionMeta.has(ev.action_id)) {
+              const snapAct = actionMeta.get(ev.action_id)!;
+              const foldedAct = foldState.actions.get(ev.action_id);
+              if (foldedAct && !foldedAct.payload_digest) {
+                foldedAct.payload_digest = snapAct.payload_digest;
+                foldedAct.client_request_id = snapAct.client_request_id;
+              }
+            }
+            if (
+              !reconciled &&
+              reconcileSnapshot?.totals &&
+              foldState.lastSeq === reconcileSnapshot.totals.last_event_seq
+            ) {
+              reconciled = true;
+              const rec = reconcileFoldWithSnapshot(
+                foldState,
+                reconcileSnapshot.actions,
+                reconcileSnapshot.totals,
+              );
+              if (!rec.ok) {
+                failStream(`Fold reconciliation failed: ${rec.mismatches.join('; ')}`);
+                return;
+              }
+            }
+            if (foldState.halted) {
+              onUpdate(foldState);
+              return;
+            }
+            updatedInChunk = true;
+          }
+          if (updatedInChunk) {
             onUpdate(foldState);
           }
         }
-      } catch {
-        /* stream closed */
+      } catch (err) {
+        failStream(
+          `SSE stream error: ${err instanceof Error ? err.message : String(err)}`,
+        );
       }
     })();
     return () => ctl.abort();

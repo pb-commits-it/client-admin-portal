@@ -27,7 +27,7 @@ export function TraceInspector(props: {
   sandboxEvents: GateEvent[];
   mutationsEnabled: boolean;
   standaloneBannerVisible: boolean;
-  replaySourceMode: 'verified_remote' | 'standalone_sample';
+  replaySourceMode: 'verified_remote' | 'verified_mock' | 'standalone_sample';
 }) {
   const tabs: Array<{ id: string; label: string; tag: string }> = [
     ...props.featuredTraces.map((ft) => ({
@@ -85,7 +85,9 @@ export function TraceInspector(props: {
                 <span className="eyebrow">
                   {props.replaySourceMode === 'verified_remote'
                     ? 'Recorded model run'
-                    : 'Bundled sample projection'}
+                    : props.replaySourceMode === 'verified_mock'
+                      ? 'Loopback mock bundle'
+                      : 'Bundled sample projection'}
                 </span>
                 <span
                   className={

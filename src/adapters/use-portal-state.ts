@@ -37,11 +37,12 @@ export function usePortalController(
     return routerRef.current;
   };
 
-  const refreshLiveSnapshot = async (openSse = false) => {
+  const refreshLiveSnapshot = async () => {
     const router = getRouter();
     const next = await router.initialize();
     setState(next);
-    if (openSse && next.gateMode === 'live_connected' && !unsubRef.current) {
+    if (next.gateMode === 'live_connected') {
+      unsubRef.current?.();
       unsubRef.current = router.liveGate.subscribeEvents(
         next.foldState,
         (updatedFold) => {
@@ -49,31 +50,51 @@ export function usePortalController(
           if (updatedFold.halted) {
             setDecisionError(updatedFold.problems.join('; '));
           }
-          setState((prev) => ({
-            ...prev,
-            mutationsEnabled: prev.mutationsEnabled && !updatedFold.halted,
-            actions: [...updatedFold.actions.values()],
-            ledgerEntries: [...updatedFold.ledgerEntries],
-            receipts: [...updatedFold.receipts],
-            totals: nextTotals,
-            gateProvenance: describeGateProvenance(
-              'live_connected',
-              prev.sandbox,
-              updatedFold.lastSeq,
-            ),
-          }));
+          setState((prev) => {
+            if (updatedFold.halted) {
+              return {
+                ...prev,
+                mutationsEnabled: false,
+                mutationDisabledReason:
+                  'Event stream fold halted — reload or reconnect before mutating proposals',
+                gateProvenance: describeGateProvenance(
+                  'live_connected',
+                  prev.sandbox,
+                  updatedFold.lastSeq,
+                  true,
+                ),
+              };
+            }
+            if (updatedFold.lastSeq < prev.totals.last_event_seq) {
+              return prev;
+            }
+            return {
+              ...prev,
+              actions: [...updatedFold.actions.values()],
+              ledgerEntries: [...updatedFold.ledgerEntries],
+              receipts: [...updatedFold.receipts],
+              totals: nextTotals,
+              gateProvenance: describeGateProvenance(
+                'live_connected',
+                prev.sandbox,
+                updatedFold.lastSeq,
+                false,
+              ),
+            };
+          });
         },
         () => {
           unsubRef.current?.();
           unsubRef.current = null;
-          void refreshLiveSnapshot(true).catch(() => undefined);
+          void refreshLiveSnapshot().catch(() => undefined);
         },
+        { actions: next.actions, totals: next.totals },
       );
     }
   };
 
   useEffect(() => {
-    void refreshLiveSnapshot(false).catch(() => undefined);
+    void refreshLiveSnapshot().catch(() => undefined);
     return () => {
       unsubRef.current?.();
       unsubRef.current = null;
@@ -107,7 +128,7 @@ export function usePortalController(
             connected.totals.last_event_seq,
           ),
         }));
-        await refreshLiveSnapshot(true);
+        await refreshLiveSnapshot();
       }
     } catch (err) {
       setDecisionError(err instanceof Error ? err.message : String(err));
@@ -131,8 +152,9 @@ export function usePortalController(
         setDecisionError(
           `HTTP ${reply.status}: ${reply.body.error ?? 'approve_refused'}`,
         );
+      } else if (!unsubRef.current) {
+        await refreshLiveSnapshot();
       }
-      await refreshLiveSnapshot();
     } catch (err) {
       setDecisionError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -154,8 +176,9 @@ export function usePortalController(
         setDecisionError(
           `HTTP ${reply.status}: ${reply.body.error ?? 'reject_refused'}`,
         );
+      } else if (!unsubRef.current) {
+        await refreshLiveSnapshot();
       }
-      await refreshLiveSnapshot();
     } catch (err) {
       setDecisionError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -174,8 +197,11 @@ export function usePortalController(
         setDecisionError(
           `HTTP ${reply.status}: ${reply.body.error ?? 'reset_refused'}`,
         );
+      } else {
+        unsubRef.current?.();
+        unsubRef.current = null;
+        await refreshLiveSnapshot();
       }
-      await refreshLiveSnapshot();
     } catch (err) {
       setDecisionError(err instanceof Error ? err.message : String(err));
     } finally {

@@ -78,7 +78,7 @@ export type ReplayLoadOutcome =
   | { status: 'unavailable'; reason: string; httpStatus: number | null }
   | { status: 'integrity_error'; error: string }
   | {
-      status: 'verified_remote';
+      status: 'verified_remote' | 'verified_mock';
       dataset: ReplayDataset;
       policyDoc: PolicySpec;
       bundles: ReadonlyMap<string, VerifiedBundleHandle>;
@@ -253,9 +253,6 @@ export class VerifiedReplayLoader {
       let policyDoc: PolicySpec | null = null;
 
       for (const pinnedModel of this.pins.models) {
-        const canonicalModel = DEFAULT_REPLAY_PINS.models.find(
-          (m) => m.model_id === pinnedModel.model_id,
-        );
         const idxEntry = bundlesIndex.subject_models.find(
           (m) => m.model_id === pinnedModel.model_id,
         );
@@ -372,9 +369,7 @@ export class VerifiedReplayLoader {
               params: pinnedModel.params,
               vram_mib: pinnedModel.vram_mib,
               median_s: pinnedModel.median_s,
-              canonical_manifest_sha256: this.pins.mock_loopback
-                ? (canonicalModel?.manifest_sha256 ?? pinnedModel.manifest_sha256)
-                : pinnedModel.manifest_sha256,
+              canonical_manifest_sha256: pinnedModel.manifest_sha256,
             },
             repDoc,
           ),
@@ -394,9 +389,7 @@ export class VerifiedReplayLoader {
 
           const joined = joinFeaturedTracesFromSrhBundle({
             modelId: pinnedModel.model_id,
-            canonicalManifestSha256: this.pins.mock_loopback
-              ? (canonicalModel?.manifest_sha256 ?? pinnedModel.manifest_sha256)
-              : pinnedModel.manifest_sha256,
+            canonicalManifestSha256: pinnedModel.manifest_sha256,
             recordedDate: '2026-12-19',
             featuredIds: ['T-0251', 'T-0142', 'T-0210', 'T-0076'],
             tickets: tkDoc.items,
@@ -423,23 +416,20 @@ export class VerifiedReplayLoader {
         throw new ReplayIntegrityError('No verified policy document found in bundles');
       }
 
+      const sourceMode = this.pins.mock_loopback ? 'verified_mock' : 'verified_remote';
       return {
-        status: 'verified_remote',
+        status: sourceMode,
         policyDoc,
         bundles: bundlesMap,
         dataset: {
-          source_mode: 'verified_remote',
+          source_mode: sourceMode,
           hardware: 'one 12 GB RTX 5070',
           quantization: 'Q4_K_M',
           recorded_date: '2026-12-19',
           denominator: comparisonDoc.denominator ?? 300,
           clusters: comparisonDoc.clusters ?? 292,
-          comparison_sha256: this.pins.mock_loopback
-            ? DEFAULT_REPLAY_PINS.comparison.sha256
-            : this.pins.comparison.sha256,
-          commitments_sha256: this.pins.mock_loopback
-            ? DEFAULT_REPLAY_PINS.commitments.sha256
-            : this.pins.commitments.sha256,
+          comparison_sha256: this.pins.comparison.sha256,
+          commitments_sha256: this.pins.commitments.sha256,
           walkthrough_sha256:
             this.pins.walkthrough?.manifest_sha256 ??
             DEFAULT_REPLAY_PINS.walkthrough?.manifest_sha256 ??

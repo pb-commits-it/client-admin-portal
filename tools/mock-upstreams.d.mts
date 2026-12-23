@@ -5,6 +5,7 @@ export interface MockUpstreamOptions {
   enableReplay?: boolean;
   tamperReplayModelId?: string | null;
   preConnectSession?: boolean;
+  endSseAfterCatchup?: boolean;
 }
 
 export interface MockUpstreamHandle {

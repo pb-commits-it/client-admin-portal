@@ -58,8 +58,17 @@ export function describeGateProvenance(
   mode: GateConnectionMode,
   sandbox: SandboxView,
   lastSeq: number,
+  halted = false,
 ): ProvenanceStripDescriptor {
   if (mode === 'live_connected') {
+    if (halted) {
+      return {
+        dotTone: 'red',
+        headline: `Sandbox event fold halted: gen ${sandbox.generation}`,
+        detail: `Sequence or stream integrity fault after id ${sandbox.generation}:${lastSeq}; mutations disabled`,
+        badge: 'Fold halted',
+      };
+    }
     return {
       dotTone: 'green',
       headline: `Sandbox connected: gen ${sandbox.generation} (${sandbox.admission})`,
@@ -93,6 +102,14 @@ export function describeReplayProvenance(
       headline: `Recorded model runs (${recordedDate})`,
       detail: "crypto.subtle.digest('SHA-256') checked against pinned manifest & release digests",
       badge: 'Verified #10',
+    };
+  }
+  if (mode === 'verified_mock') {
+    return {
+      dotTone: 'amber',
+      headline: 'Loopback mock #10 · synthetic bundles built from sample projection',
+      detail: "crypto.subtle.digest('SHA-256') checked against loopback mock manifest & release digests",
+      badge: 'Mock #10',
     };
   }
   if (mode === 'integrity_error') {
@@ -169,8 +186,8 @@ export class PortalAdapterRouter {
     let replayDataset: ReplayDataset | null;
     let replayError: string | null = null;
 
-    if (replayOutcome.status === 'verified_remote') {
-      replayMode = 'verified_remote';
+    if (replayOutcome.status === 'verified_remote' || replayOutcome.status === 'verified_mock') {
+      replayMode = replayOutcome.status;
       replayDataset = replayOutcome.dataset;
     } else if (replayOutcome.status === 'integrity_error') {
       replayMode = 'integrity_error';
@@ -181,12 +198,32 @@ export class PortalAdapterRouter {
       replayDataset = sample.replayDataset;
     }
 
-    const mutationsEnabled = isConnected && sandbox.admission === 'open';
+    const mutationsEnabled = isConnected && sandbox.admission === 'open' && !foldState.halted;
     const mutationDisabledReason = mutationsEnabled
       ? null
-      : gateMode === 'unauthenticated_seed'
-        ? 'Connect live sandbox before approving, rejecting, or resetting proposals'
-        : STANDALONE_BANNER_TEXT;
+      : gateMode === 'live_connected'
+        ? foldState.halted
+          ? 'Event stream fold halted — reload or reconnect before mutating proposals'
+          : `Sandbox generation ${sandbox.generation} admission is ${sandbox.admission} — mutations disabled`
+        : gateMode === 'unauthenticated_seed'
+          ? 'Connect live sandbox before approving, rejecting, or resetting proposals'
+          : STANDALONE_BANNER_TEXT;
+
+    const creditedByLine = new Map<string, number>();
+    if (isConnected) {
+      for (const entry of ledgerEntries) {
+        creditedByLine.set(
+          entry.line_id,
+          (creditedByLine.get(entry.line_id) ?? 0) + entry.amount_cents,
+        );
+      }
+    }
+    const orderLines = isConnected
+      ? sample.sandboxDoc.order_lines.map((ln) => ({
+          ...ln,
+          credited_cents: creditedByLine.get(ln.line_id) ?? 0,
+        }))
+      : sample.sandboxDoc.order_lines;
 
     return {
       gateMode,
@@ -197,7 +234,12 @@ export class PortalAdapterRouter {
       mutationsEnabled,
       mutationDisabledReason,
       canConnectLiveSandbox: gateMode === 'unauthenticated_seed',
-      gateProvenance: describeGateProvenance(gateMode, sandbox, totals.last_event_seq),
+      gateProvenance: describeGateProvenance(
+        gateMode,
+        sandbox,
+        totals.last_event_seq,
+        foldState.halted,
+      ),
       replayProvenance: describeReplayProvenance(
         replayMode,
         replayDataset?.recorded_date ?? sample.replayDataset.recorded_date,
@@ -208,7 +250,7 @@ export class PortalAdapterRouter {
       sandbox,
       seedSha256: sample.sandboxDoc.seed.sha256,
       accounts: sample.sandboxDoc.accounts,
-      orderLines: sample.sandboxDoc.order_lines,
+      orderLines,
       actions,
       ledgerEntries,
       receipts,

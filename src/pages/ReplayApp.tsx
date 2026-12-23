@@ -24,11 +24,13 @@ export function ReplayView(props: { state: PortalRuntimeState }) {
         barNote={
           state.replayMode === 'verified_remote'
             ? 'Launch gate: hold · 3 verified bundles'
-            : 'Launch gate: hold · sample projection'
+            : state.replayMode === 'verified_mock'
+              ? 'Launch gate: hold · 3 loopback mock bundles'
+              : 'Launch gate: hold · sample projection'
         }
         connectedDot={state.replayMode === 'verified_remote'}
       />
-      <main id="main">
+      <main id="main" data-gate-mode={state.gateMode} data-replay-mode={state.replayMode}>
         {state.standaloneBannerVisible && (
           <StandaloneBanner bannerText={state.standaloneBannerText} />
         )}
