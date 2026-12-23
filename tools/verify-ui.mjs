@@ -162,14 +162,21 @@ async function runInteractiveChecks(browser, upstream, failures, outDir) {
   if (filterAudit.rows !== 1 || filterAudit.ls !== 0 || filterAudit.ss !== 0 || filterAudit.cookie !== '' || page.url() !== urlBefore || reqsDuringFilter.length !== 0) {
     failures.push(`Ephemeral RAM filter check failed: ${JSON.stringify({ filterAudit, reqsDuringFilter })}`);
   }
-  await page.click('#queue-ram-filter', { clickCount: 3 });
-  await page.keyboard.press('Backspace');
+  await page.evaluate(() => {
+    const inp = document.querySelector('#queue-ram-filter');
+    if (inp instanceof HTMLInputElement) {
+      inp.value = '';
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  });
+  await page.waitForSelector('[data-action-id="A-1043"]', { timeout: 5000 });
 
   await page.click('[data-action="connect-sandbox"]');
   await page.waitForFunction(
     () => /Sandbox connected: gen 1/.test(document.querySelector('[data-prov="gate-headline"]')?.textContent ?? ''),
     { timeout: 5000 },
   );
+  await page.waitForSelector('[data-action="approve-selected"]:not([disabled])', { timeout: 5000 });
   await page.click('[data-action="approve-selected"]');
   await page.waitForFunction(
     () => document.querySelector('[data-fact="gate.applied_display"]')?.textContent?.trim() === '$3,711.75',
