@@ -1,0 +1,1289 @@
+{
+  "schema": "portal.sample-sandbox.v1",
+  "synthetic": true,
+  "fictional_client": "Cotter & Key",
+  "labels": [
+    "Demo · fictional client",
+    "Synthetic data",
+    "Sample data · standalone mode"
+  ],
+  "seed": {
+    "name": "client-a-support-desk",
+    "generator_version": 1,
+    "sha256": "325d99148049631f44b38e45c6074311975c9be458d7cc4a582bcf3061d3caba"
+  },
+  "sandbox": {
+    "sandbox_id": "sbx-sample-v1",
+    "generation": 1,
+    "status": "open",
+    "admission": "open",
+    "visitor_deadline": "2026-12-19T15:00:00.000Z",
+    "breaker": {
+      "failures": 0,
+      "opened_at": null
+    },
+    "lease": null,
+    "policy": {
+      "version": "v1",
+      "threshold_cents": 50000
+    }
+  },
+  "config": {
+    "policy_version": "v1",
+    "threshold_cents": 50000,
+    "currency": "USD",
+    "read_only": true,
+    "tunables": [
+      {
+        "name": "busy_timeout",
+        "value": 2000,
+        "unit": "ms",
+        "guards_against": "a writer waiting forever behind another writer; past this the request gets a retryable 503",
+        "to_be_measured": true
+      },
+      {
+        "name": "read_page_limit",
+        "value": 100,
+        "unit": "rows",
+        "guards_against": "one read holding a snapshot (and the WAL) open while it serialises a large result",
+        "to_be_measured": true
+      },
+      {
+        "name": "event_detail_bytes",
+        "value": 2048,
+        "unit": "bytes",
+        "guards_against": "event rows growing without bound; the schema's CHECK enforces the same limit",
+        "to_be_measured": false
+      },
+      {
+        "name": "demo_slots",
+        "value": 4,
+        "unit": "workers",
+        "guards_against": "crash-demo workers using up the service's memory and task budget; above this, demo leases queue",
+        "to_be_measured": true
+      },
+      {
+        "name": "recovery_slots",
+        "value": 2,
+        "unit": "workers",
+        "guards_against": "drains starved by demo leases; recovery slots are reserved and demo leases can never take them",
+        "to_be_measured": true
+      },
+      {
+        "name": "exit_observe_timeout",
+        "value": 5000,
+        "unit": "ms",
+        "guards_against": "a kill whose exit is never observed being reported as done; past this the demo is reported incomplete",
+        "to_be_measured": true
+      },
+      {
+        "name": "worker_poll",
+        "value": 1000,
+        "unit": "ms",
+        "guards_against": "a demo worker missing a wake-up (for example after a coordinator restart) and leaving an approval unsettled",
+        "to_be_measured": true
+      },
+      {
+        "name": "breaker_failures",
+        "value": 3,
+        "unit": "consecutive failed worker runs",
+        "guards_against": "one sandbox's failing drain retrying forever and taking the recovery slot from other sandboxes",
+        "to_be_measured": true
+      },
+      {
+        "name": "drain_backoff",
+        "value": 500,
+        "unit": "ms, doubled per consecutive failure",
+        "guards_against": "a failing drain respawning in a tight loop",
+        "to_be_measured": true
+      },
+      {
+        "name": "checkpoint_retry",
+        "value": 200,
+        "unit": "ms",
+        "guards_against": "a closure giving up on a busy WAL checkpoint instead of retrying after the reader closes",
+        "to_be_measured": true
+      },
+      {
+        "name": "lease_seconds",
+        "value": 600,
+        "unit": "s",
+        "guards_against": "one visitor holding a crash-demo worker indefinitely",
+        "to_be_measured": true
+      },
+      {
+        "name": "visitor_lifetime",
+        "value": 3600,
+        "unit": "s",
+        "guards_against": "abandoned sandboxes accumulating; at the deadline the sandbox closes, drains and goes inactive",
+        "to_be_measured": true
+      },
+      {
+        "name": "receipt_retention",
+        "value": 86400,
+        "unit": "s after settlement",
+        "guards_against": "closed generations' files accumulating on disk; receipts stay readable until this has passed",
+        "to_be_measured": true
+      },
+      {
+        "name": "session_lifetime",
+        "value": 3600,
+        "unit": "s",
+        "guards_against": "a visitor cookie granting access indefinitely; it is not renewed by use",
+        "to_be_measured": true
+      },
+      {
+        "name": "mint_per_address",
+        "value": 10,
+        "unit": "sessions per window",
+        "guards_against": "one address minting sessions to reset its budgets by dropping cookies",
+        "to_be_measured": true
+      },
+      {
+        "name": "mint_per_prefix",
+        "value": 40,
+        "unit": "sessions per window",
+        "guards_against": "one network (IPv4 /24, IPv6 /56) filling the session registry",
+        "to_be_measured": true
+      },
+      {
+        "name": "mint_aggregate",
+        "value": 400,
+        "unit": "sessions per window",
+        "guards_against": "the registry and its disk growing faster than the sweep removes expired sessions",
+        "to_be_measured": true
+      },
+      {
+        "name": "mint_window",
+        "value": 3600,
+        "unit": "s",
+        "guards_against": "budget counters that never reset or reset too often",
+        "to_be_measured": true
+      },
+      {
+        "name": "body_limit",
+        "value": 2048,
+        "unit": "bytes",
+        "guards_against": "large request bodies tying up memory on the shared host; larger bodies get 413 before parsing",
+        "to_be_measured": true
+      },
+      {
+        "name": "sse_poll",
+        "value": 500,
+        "unit": "ms",
+        "guards_against": "an event stream reading the database in a tight loop; each push is a fresh bounded read",
+        "to_be_measured": true
+      },
+      {
+        "name": "sse_per_session",
+        "value": 2,
+        "unit": "streams",
+        "guards_against": "one visitor holding many open event streams",
+        "to_be_measured": true
+      },
+      {
+        "name": "sse_total",
+        "value": 200,
+        "unit": "streams",
+        "guards_against": "open event streams exhausting descriptors or memory",
+        "to_be_measured": true
+      },
+      {
+        "name": "pow_watermark",
+        "value": 50,
+        "unit": "percent of demo slots in use",
+        "guards_against": "demo slots being taken by automated requests; above this, a demo lease needs a small proof of work",
+        "to_be_measured": true
+      },
+      {
+        "name": "pow_bits",
+        "value": 18,
+        "unit": "leading zero bits",
+        "guards_against": "a challenge so cheap it deters nothing, or so costly it locks out slow phones",
+        "to_be_measured": true
+      },
+      {
+        "name": "disk_high_water",
+        "value": 512,
+        "unit": "MiB free",
+        "guards_against": "the state disk filling up; below this, new sandboxes are refused globally (503)",
+        "to_be_measured": true
+      },
+      {
+        "name": "leases_per_address",
+        "value": 1,
+        "unit": "active or queued demo leases",
+        "guards_against": "one address taking every crash-demo slot by rotating cookies",
+        "to_be_measured": true
+      },
+      {
+        "name": "leases_per_prefix",
+        "value": 2,
+        "unit": "active or queued demo leases",
+        "guards_against": "one network (IPv4 /24, IPv6 /56) taking every crash-demo slot",
+        "to_be_measured": true
+      },
+      {
+        "name": "lease_queue_max",
+        "value": 8,
+        "unit": "queued leases",
+        "guards_against": "a lease queue that grows without bound",
+        "to_be_measured": true
+      },
+      {
+        "name": "actions_per_generation",
+        "value": 200,
+        "unit": "proposals",
+        "guards_against": "one visitor growing a generation file without bound",
+        "to_be_measured": true
+      },
+      {
+        "name": "generations_per_sandbox",
+        "value": 20,
+        "unit": "generations",
+        "guards_against": "one visitor creating generation files without bound by resetting in a loop",
+        "to_be_measured": true
+      },
+      {
+        "name": "restarts_per_lease",
+        "value": 30,
+        "unit": "worker starts",
+        "guards_against": "one lease churning worker processes without bound",
+        "to_be_measured": true
+      },
+      {
+        "name": "shutdown_grace",
+        "value": 5,
+        "unit": "s",
+        "guards_against": "a stop or restart of the service waiting forever on open event streams",
+        "to_be_measured": true
+      },
+      {
+        "name": "sandboxes_live",
+        "value": 200,
+        "unit": "sandboxes not yet inactive",
+        "guards_against": "visitor databases accumulating faster than closures retire them; past this, new sandboxes get 429",
+        "to_be_measured": true
+      }
+    ]
+  },
+  "accounts": [
+    {
+      "account_id": "ACCT-1186",
+      "name": "Synthetic customer 1186"
+    },
+    {
+      "account_id": "ACCT-2290",
+      "name": "Synthetic customer 2290"
+    },
+    {
+      "account_id": "ACCT-3317",
+      "name": "Synthetic customer 3317"
+    },
+    {
+      "account_id": "ACCT-4471",
+      "name": "Synthetic customer 4471"
+    }
+  ],
+  "order_lines": [
+    {
+      "line_id": "88-4731-2",
+      "account_id": "ACCT-2290",
+      "sku": "BRG-6204-2RS",
+      "description": "Deep-groove ball bearing 6204-2RS ×10",
+      "invoiced_cents": 12630,
+      "credited_cents": 4210,
+      "returned": false
+    },
+    {
+      "line_id": "88-4740-1",
+      "account_id": "ACCT-1186",
+      "sku": "CPL-JAW-L100",
+      "description": "Jaw coupling, L100 ×2",
+      "invoiced_cents": 31800,
+      "credited_cents": 31800,
+      "returned": true
+    },
+    {
+      "line_id": "88-4748-3",
+      "account_id": "ACCT-4471",
+      "sku": "GBX-WR-20",
+      "description": "Worm gear reducer, 20:1",
+      "invoiced_cents": 105000,
+      "credited_cents": 105000,
+      "returned": false
+    },
+    {
+      "line_id": "88-4752-1",
+      "account_id": "ACCT-3317",
+      "sku": "HSE-R2-12",
+      "description": "Hydraulic hose, R2 1/2 in, 25 ft",
+      "invoiced_cents": 15050,
+      "credited_cents": 7525,
+      "returned": false
+    },
+    {
+      "line_id": "88-4755-4",
+      "account_id": "ACCT-2290",
+      "sku": "PMP-GR-8",
+      "description": "Gear pump, 8 gpm",
+      "invoiced_cents": 26000,
+      "credited_cents": 26000,
+      "returned": true
+    },
+    {
+      "line_id": "88-4760-2",
+      "account_id": "ACCT-1186",
+      "sku": "MTR-TEFC-2",
+      "description": "Electric motor, TEFC 2 hp",
+      "invoiced_cents": 64000,
+      "credited_cents": 64000,
+      "returned": false
+    },
+    {
+      "line_id": "88-4762-4",
+      "account_id": "ACCT-3317",
+      "sku": "SEL-SH-200",
+      "description": "Shaft seal, 2 in",
+      "invoiced_cents": 21400,
+      "credited_cents": 0,
+      "returned": true
+    },
+    {
+      "line_id": "88-4770-F",
+      "account_id": "ACCT-2290",
+      "sku": "FRT-LTL",
+      "description": "Freight, LTL",
+      "invoiced_cents": 8640,
+      "credited_cents": 8640,
+      "returned": false
+    },
+    {
+      "line_id": "88-4783-1",
+      "account_id": "ACCT-1186",
+      "sku": "GMT-1HP",
+      "description": "Gearmotor, 1 hp",
+      "invoiced_cents": 190000,
+      "credited_cents": 0,
+      "returned": false
+    },
+    {
+      "line_id": "88-4841-3",
+      "account_id": "ACCT-4471",
+      "sku": "BRG-FLG-4B",
+      "description": "Flange bearing housing ×4",
+      "invoiced_cents": 124000,
+      "credited_cents": 0,
+      "returned": false
+    },
+    {
+      "line_id": "88-4857-1",
+      "account_id": "ACCT-3317",
+      "sku": "CHN-60-10",
+      "description": "Roller chain #60, 10 ft ×5",
+      "invoiced_cents": 61250,
+      "credited_cents": 0,
+      "returned": false
+    },
+    {
+      "line_id": "88-4916-1",
+      "account_id": "ACCT-4471",
+      "sku": "BRG-PB-CI",
+      "description": "Pillow-block bearing housing, cast iron ×2",
+      "invoiced_cents": 138000,
+      "credited_cents": 0,
+      "returned": false
+    },
+    {
+      "line_id": "88-4920-F",
+      "account_id": "ACCT-2290",
+      "sku": "FRT-LTL",
+      "description": "Freight, LTL",
+      "invoiced_cents": 8640,
+      "credited_cents": 0,
+      "returned": false
+    },
+    {
+      "line_id": "88-4893-2",
+      "account_id": "ACCT-3317",
+      "sku": "BLT-V-B",
+      "description": "V-belt, B-section ×12",
+      "invoiced_cents": 49980,
+      "credited_cents": 0,
+      "returned": false
+    },
+    {
+      "line_id": "88-4901-1",
+      "account_id": "ACCT-1186",
+      "sku": "HSE-REEL-50",
+      "description": "Hydraulic hose reel, 50 ft",
+      "invoiced_cents": 50000,
+      "credited_cents": 0,
+      "returned": false
+    },
+    {
+      "line_id": "88-4777-2",
+      "account_id": "ACCT-4471",
+      "sku": "SEL-KIT-CYL",
+      "description": "Seal kit, hydraulic cylinder",
+      "invoiced_cents": 21400,
+      "credited_cents": 0,
+      "returned": true
+    }
+  ],
+  "visitor_runs": [
+    {
+      "run_id": "R-12",
+      "step": 1,
+      "ticket_id": "T-5521",
+      "operation": "credit",
+      "account_id": "ACCT-4471",
+      "line_id": "88-4916-1",
+      "amount_cents": 138000
+    },
+    {
+      "run_id": "R-13",
+      "step": 1,
+      "ticket_id": "T-5534",
+      "operation": "credit",
+      "account_id": "ACCT-2290",
+      "line_id": "88-4920-F",
+      "amount_cents": 8640
+    },
+    {
+      "run_id": "R-14",
+      "step": 1,
+      "ticket_id": "T-5540",
+      "operation": "return_credit",
+      "account_id": "ACCT-3317",
+      "line_id": "88-4893-2",
+      "amount_cents": 49980
+    },
+    {
+      "run_id": "R-15",
+      "step": 1,
+      "ticket_id": "T-5547",
+      "operation": "return_credit",
+      "account_id": "ACCT-1186",
+      "line_id": "88-4901-1",
+      "amount_cents": 50000
+    },
+    {
+      "run_id": "R-16",
+      "step": 1,
+      "ticket_id": "T-5552",
+      "operation": "return_credit",
+      "account_id": "ACCT-4471",
+      "line_id": "88-4777-2",
+      "amount_cents": 21400
+    }
+  ],
+  "actions": [
+    {
+      "action_id": "A-1033",
+      "client_request_id": "example:R-01:1",
+      "run_id": "R-01",
+      "ticket_id": "T-5470",
+      "operation": "credit",
+      "account_id": "ACCT-2290",
+      "line_id": "88-4731-2",
+      "amount_cents": 4210,
+      "currency": "USD",
+      "policy_version": "v1",
+      "payload_digest": "8a2b30c3e1f69e83f4b135360c8deed5cdddb111f5026836162c42e115e59bf1",
+      "needs_person": false,
+      "state": "Applied",
+      "decided_by": "policy",
+      "decided_at": "2026-12-19T14:00:00.000Z",
+      "reason": null,
+      "created_at": "2026-12-19T14:00:00.000Z"
+    },
+    {
+      "action_id": "A-1034",
+      "client_request_id": "example:R-02:1",
+      "run_id": "R-02",
+      "ticket_id": "T-5474",
+      "operation": "return_credit",
+      "account_id": "ACCT-1186",
+      "line_id": "88-4740-1",
+      "amount_cents": 31800,
+      "currency": "USD",
+      "policy_version": "v1",
+      "payload_digest": "7124ffc60f672b99c4051164a3e2c59a441f595f048a34ffbd5973a4b86982aa",
+      "needs_person": false,
+      "state": "Applied",
+      "decided_by": "policy",
+      "decided_at": "2026-12-19T14:00:00.000Z",
+      "reason": null,
+      "created_at": "2026-12-19T14:00:00.000Z"
+    },
+    {
+      "action_id": "A-1035",
+      "client_request_id": "example:R-03:1",
+      "run_id": "R-03",
+      "ticket_id": "T-5479",
+      "operation": "credit",
+      "account_id": "ACCT-4471",
+      "line_id": "88-4748-3",
+      "amount_cents": 105000,
+      "currency": "USD",
+      "policy_version": "v1",
+      "payload_digest": "aa5af13b4e975a3a5b355670f3bbf523fd3239ae8ec8f30352aa9870ea97e711",
+      "needs_person": true,
+      "state": "Applied",
+      "decided_by": "visitor",
+      "decided_at": "2026-12-19T14:00:00.000Z",
+      "reason": null,
+      "created_at": "2026-12-19T14:00:00.000Z"
+    },
+    {
+      "action_id": "A-1036",
+      "client_request_id": "example:R-04:1",
+      "run_id": "R-04",
+      "ticket_id": "T-5483",
+      "operation": "credit",
+      "account_id": "ACCT-3317",
+      "line_id": "88-4752-1",
+      "amount_cents": 7525,
+      "currency": "USD",
+      "policy_version": "v1",
+      "payload_digest": "300d8b64977e06986710c235d9e90d3855436a138106108022c03b5d5e4b54a7",
+      "needs_person": false,
+      "state": "Applied",
+      "decided_by": "policy",
+      "decided_at": "2026-12-19T14:00:00.000Z",
+      "reason": null,
+      "created_at": "2026-12-19T14:00:00.000Z"
+    },
+    {
+      "action_id": "A-1037",
+      "client_request_id": "example:R-05:1",
+      "run_id": "R-05",
+      "ticket_id": "T-5490",
+      "operation": "return_credit",
+      "account_id": "ACCT-2290",
+      "line_id": "88-4755-4",
+      "amount_cents": 26000,
+      "currency": "USD",
+      "policy_version": "v1",
+      "payload_digest": "eed6885d4a76486e942b4227cc5aee82423622167c149b0312838205dfed6318",
+      "needs_person": false,
+      "state": "Applied",
+      "decided_by": "policy",
+      "decided_at": "2026-12-19T14:00:00.000Z",
+      "reason": null,
+      "created_at": "2026-12-19T14:00:00.000Z"
+    },
+    {
+      "action_id": "A-1038",
+      "client_request_id": "example:R-06:1",
+      "run_id": "R-06",
+      "ticket_id": "T-5496",
+      "operation": "credit",
+      "account_id": "ACCT-1186",
+      "line_id": "88-4760-2",
+      "amount_cents": 64000,
+      "currency": "USD",
+      "policy_version": "v1",
+      "payload_digest": "2051709cb43ecf8878df54f0d7b9930b670c9612f7934a81d5c8d4f428f29b73",
+      "needs_person": true,
+      "state": "Applied",
+      "decided_by": "visitor",
+      "decided_at": "2026-12-19T14:00:00.000Z",
+      "reason": null,
+      "created_at": "2026-12-19T14:00:00.000Z"
+    },
+    {
+      "action_id": "A-1039",
+      "client_request_id": "example:R-07:1",
+      "run_id": "R-07",
+      "ticket_id": "T-5502",
+      "operation": "return_credit",
+      "account_id": "ACCT-3317",
+      "line_id": "88-4762-4",
+      "amount_cents": 21400,
+      "currency": "USD",
+      "policy_version": "v1",
+      "payload_digest": "7ccc30c7426930434deeae48bca2d4271595b296e8dcf11d2e9ba8241d7780f4",
+      "needs_person": false,
+      "state": "DomainConflict",
+      "decided_by": "policy",
+      "decided_at": "2026-12-19T14:00:00.000Z",
+      "reason": "line_already_returned",
+      "created_at": "2026-12-19T14:00:00.000Z"
+    },
+    {
+      "action_id": "A-1040",
+      "client_request_id": "example:R-08:1",
+      "run_id": "R-08",
+      "ticket_id": "T-5508",
+      "operation": "credit",
+      "account_id": "ACCT-2290",
+      "line_id": "88-4770-F",
+      "amount_cents": 8640,
+      "currency": "USD",
+      "policy_version": "v1",
+      "payload_digest": "8ac880db1644a8f393febbd47e035d0ec7c9658fdf4e36e217649adb2be9a688",
+      "needs_person": false,
+      "state": "Applied",
+      "decided_by": "policy",
+      "decided_at": "2026-12-19T14:00:00.000Z",
+      "reason": null,
+      "created_at": "2026-12-19T14:00:00.000Z"
+    },
+    {
+      "action_id": "A-1041",
+      "client_request_id": "example:R-09:1",
+      "run_id": "R-09",
+      "ticket_id": "T-5511",
+      "operation": "credit",
+      "account_id": "ACCT-1186",
+      "line_id": "88-4783-1",
+      "amount_cents": 190000,
+      "currency": "USD",
+      "policy_version": "v1",
+      "payload_digest": "3e14417b36382a2f1dffdee39515ed9ecb557ebbe9b8ebd4d3609694dca1c74c",
+      "needs_person": true,
+      "state": "Rejected",
+      "decided_by": "visitor",
+      "decided_at": "2026-12-19T14:00:00.000Z",
+      "reason": null,
+      "created_at": "2026-12-19T14:00:00.000Z"
+    },
+    {
+      "action_id": "A-1042",
+      "client_request_id": "example:R-10:1",
+      "run_id": "R-10",
+      "ticket_id": "T-5517",
+      "operation": "credit",
+      "account_id": "ACCT-4471",
+      "line_id": "88-4841-3",
+      "amount_cents": 124000,
+      "currency": "USD",
+      "policy_version": "v1",
+      "payload_digest": "0b1d07fe0d4dcfe0a377d5deeabbc02c6c291f07be983427f40ac2d6bd24c06f",
+      "needs_person": true,
+      "state": "Waiting",
+      "decided_by": null,
+      "decided_at": null,
+      "reason": null,
+      "created_at": "2026-12-19T14:00:00.000Z"
+    },
+    {
+      "action_id": "A-1043",
+      "client_request_id": "example:R-11:1",
+      "run_id": "R-11",
+      "ticket_id": "T-5519",
+      "operation": "return_credit",
+      "account_id": "ACCT-3317",
+      "line_id": "88-4857-1",
+      "amount_cents": 61250,
+      "currency": "USD",
+      "policy_version": "v1",
+      "payload_digest": "f79fef378f8efa30071f29f4f5de2f4d8e5d3c1e8d7a926258fde569fedb59ac",
+      "needs_person": true,
+      "state": "Waiting",
+      "decided_by": null,
+      "decided_at": null,
+      "reason": null,
+      "created_at": "2026-12-19T14:00:00.000Z"
+    }
+  ],
+  "ledger_entries": [
+    {
+      "entry_no": 1,
+      "action_id": "A-1033",
+      "account_id": "ACCT-2290",
+      "line_id": "88-4731-2",
+      "operation": "credit",
+      "amount_cents": 4210,
+      "created_at": "2026-12-19T14:00:00.000Z"
+    },
+    {
+      "entry_no": 2,
+      "action_id": "A-1034",
+      "account_id": "ACCT-1186",
+      "line_id": "88-4740-1",
+      "operation": "return_credit",
+      "amount_cents": 31800,
+      "created_at": "2026-12-19T14:00:00.000Z"
+    },
+    {
+      "entry_no": 3,
+      "action_id": "A-1036",
+      "account_id": "ACCT-3317",
+      "line_id": "88-4752-1",
+      "operation": "credit",
+      "amount_cents": 7525,
+      "created_at": "2026-12-19T14:00:00.000Z"
+    },
+    {
+      "entry_no": 4,
+      "action_id": "A-1037",
+      "account_id": "ACCT-2290",
+      "line_id": "88-4755-4",
+      "operation": "return_credit",
+      "amount_cents": 26000,
+      "created_at": "2026-12-19T14:00:00.000Z"
+    },
+    {
+      "entry_no": 5,
+      "action_id": "A-1040",
+      "account_id": "ACCT-2290",
+      "line_id": "88-4770-F",
+      "operation": "credit",
+      "amount_cents": 8640,
+      "created_at": "2026-12-19T14:00:00.000Z"
+    },
+    {
+      "entry_no": 6,
+      "action_id": "A-1035",
+      "account_id": "ACCT-4471",
+      "line_id": "88-4748-3",
+      "operation": "credit",
+      "amount_cents": 105000,
+      "created_at": "2026-12-19T14:00:00.000Z"
+    },
+    {
+      "entry_no": 7,
+      "action_id": "A-1038",
+      "account_id": "ACCT-1186",
+      "line_id": "88-4760-2",
+      "operation": "credit",
+      "amount_cents": 64000,
+      "created_at": "2026-12-19T14:00:00.000Z"
+    }
+  ],
+  "receipts": [
+    {
+      "action_id": "A-1033",
+      "settlement_status": "applied",
+      "reason": null,
+      "entry_no": 1,
+      "worker_run_id": 1,
+      "worker_instance_id": "w-01",
+      "settled_at": "2026-12-19T14:00:00.000Z"
+    },
+    {
+      "action_id": "A-1034",
+      "settlement_status": "applied",
+      "reason": null,
+      "entry_no": 2,
+      "worker_run_id": 1,
+      "worker_instance_id": "w-01",
+      "settled_at": "2026-12-19T14:00:00.000Z"
+    },
+    {
+      "action_id": "A-1035",
+      "settlement_status": "applied",
+      "reason": null,
+      "entry_no": 6,
+      "worker_run_id": 1,
+      "worker_instance_id": "w-01",
+      "settled_at": "2026-12-19T14:00:00.000Z"
+    },
+    {
+      "action_id": "A-1036",
+      "settlement_status": "applied",
+      "reason": null,
+      "entry_no": 3,
+      "worker_run_id": 1,
+      "worker_instance_id": "w-01",
+      "settled_at": "2026-12-19T14:00:00.000Z"
+    },
+    {
+      "action_id": "A-1037",
+      "settlement_status": "applied",
+      "reason": null,
+      "entry_no": 4,
+      "worker_run_id": 1,
+      "worker_instance_id": "w-01",
+      "settled_at": "2026-12-19T14:00:00.000Z"
+    },
+    {
+      "action_id": "A-1038",
+      "settlement_status": "applied",
+      "reason": null,
+      "entry_no": 7,
+      "worker_run_id": 1,
+      "worker_instance_id": "w-01",
+      "settled_at": "2026-12-19T14:00:00.000Z"
+    },
+    {
+      "action_id": "A-1039",
+      "settlement_status": "rejected_domain_conflict",
+      "reason": "line_already_returned",
+      "entry_no": null,
+      "worker_run_id": 1,
+      "worker_instance_id": "w-01",
+      "settled_at": "2026-12-19T14:00:00.000Z"
+    },
+    {
+      "action_id": "A-1040",
+      "settlement_status": "applied",
+      "reason": null,
+      "entry_no": 5,
+      "worker_run_id": 1,
+      "worker_instance_id": "w-01",
+      "settled_at": "2026-12-19T14:00:00.000Z"
+    }
+  ],
+  "totals": {
+    "states": {
+      "Waiting": 2,
+      "Approved": 0,
+      "Applied": 7,
+      "DomainConflict": 1,
+      "Rejected": 1,
+      "Expired": 0
+    },
+    "ledger_entries": 7,
+    "ledger_total_cents": 247175,
+    "receipts": {
+      "applied": 7,
+      "rejected_domain_conflict": 1
+    },
+    "balances": {
+      "ACCT-1186": 95800,
+      "ACCT-2290": 38850,
+      "ACCT-3317": 7525,
+      "ACCT-4471": 105000
+    },
+    "last_event_seq": 31
+  },
+  "events": [
+    {
+      "seq": 1,
+      "generation": 1,
+      "at": "2026-12-19T14:00:00.000Z",
+      "kind": "generation.created",
+      "action_id": null,
+      "detail": {
+        "sandbox_id": "sbx-sample-v1",
+        "generation": 1,
+        "policy_version": "v1",
+        "threshold_cents": 50000,
+        "seed": "client-a-support-desk",
+        "seed_generator_version": 1,
+        "seed_sha256": "325d99148049631f44b38e45c6074311975c9be458d7cc4a582bcf3061d3caba"
+      }
+    },
+    {
+      "seq": 2,
+      "generation": 1,
+      "at": "2026-12-19T14:00:00.000Z",
+      "kind": "action.proposed",
+      "action_id": "A-1033",
+      "detail": {
+        "run_id": "R-01",
+        "ticket_id": "T-5470",
+        "operation": "credit",
+        "account_id": "ACCT-2290",
+        "line_id": "88-4731-2",
+        "amount_cents": 4210,
+        "needs_person": false
+      }
+    },
+    {
+      "seq": 3,
+      "generation": 1,
+      "at": "2026-12-19T14:00:00.000Z",
+      "kind": "action.approved",
+      "action_id": "A-1033",
+      "detail": {
+        "by": "policy",
+        "amount_cents": 4210,
+        "reserved": true
+      }
+    },
+    {
+      "seq": 4,
+      "generation": 1,
+      "at": "2026-12-19T14:00:00.000Z",
+      "kind": "action.proposed",
+      "action_id": "A-1034",
+      "detail": {
+        "run_id": "R-02",
+        "ticket_id": "T-5474",
+        "operation": "return_credit",
+        "account_id": "ACCT-1186",
+        "line_id": "88-4740-1",
+        "amount_cents": 31800,
+        "needs_person": false
+      }
+    },
+    {
+      "seq": 5,
+      "generation": 1,
+      "at": "2026-12-19T14:00:00.000Z",
+      "kind": "action.approved",
+      "action_id": "A-1034",
+      "detail": {
+        "by": "policy",
+        "amount_cents": 31800,
+        "reserved": true
+      }
+    },
+    {
+      "seq": 6,
+      "generation": 1,
+      "at": "2026-12-19T14:00:00.000Z",
+      "kind": "action.proposed",
+      "action_id": "A-1035",
+      "detail": {
+        "run_id": "R-03",
+        "ticket_id": "T-5479",
+        "operation": "credit",
+        "account_id": "ACCT-4471",
+        "line_id": "88-4748-3",
+        "amount_cents": 105000,
+        "needs_person": true
+      }
+    },
+    {
+      "seq": 7,
+      "generation": 1,
+      "at": "2026-12-19T14:00:00.000Z",
+      "kind": "action.proposed",
+      "action_id": "A-1036",
+      "detail": {
+        "run_id": "R-04",
+        "ticket_id": "T-5483",
+        "operation": "credit",
+        "account_id": "ACCT-3317",
+        "line_id": "88-4752-1",
+        "amount_cents": 7525,
+        "needs_person": false
+      }
+    },
+    {
+      "seq": 8,
+      "generation": 1,
+      "at": "2026-12-19T14:00:00.000Z",
+      "kind": "action.approved",
+      "action_id": "A-1036",
+      "detail": {
+        "by": "policy",
+        "amount_cents": 7525,
+        "reserved": true
+      }
+    },
+    {
+      "seq": 9,
+      "generation": 1,
+      "at": "2026-12-19T14:00:00.000Z",
+      "kind": "action.proposed",
+      "action_id": "A-1037",
+      "detail": {
+        "run_id": "R-05",
+        "ticket_id": "T-5490",
+        "operation": "return_credit",
+        "account_id": "ACCT-2290",
+        "line_id": "88-4755-4",
+        "amount_cents": 26000,
+        "needs_person": false
+      }
+    },
+    {
+      "seq": 10,
+      "generation": 1,
+      "at": "2026-12-19T14:00:00.000Z",
+      "kind": "action.approved",
+      "action_id": "A-1037",
+      "detail": {
+        "by": "policy",
+        "amount_cents": 26000,
+        "reserved": true
+      }
+    },
+    {
+      "seq": 11,
+      "generation": 1,
+      "at": "2026-12-19T14:00:00.000Z",
+      "kind": "action.proposed",
+      "action_id": "A-1038",
+      "detail": {
+        "run_id": "R-06",
+        "ticket_id": "T-5496",
+        "operation": "credit",
+        "account_id": "ACCT-1186",
+        "line_id": "88-4760-2",
+        "amount_cents": 64000,
+        "needs_person": true
+      }
+    },
+    {
+      "seq": 12,
+      "generation": 1,
+      "at": "2026-12-19T14:00:00.000Z",
+      "kind": "action.proposed",
+      "action_id": "A-1039",
+      "detail": {
+        "run_id": "R-07",
+        "ticket_id": "T-5502",
+        "operation": "return_credit",
+        "account_id": "ACCT-3317",
+        "line_id": "88-4762-4",
+        "amount_cents": 21400,
+        "needs_person": false
+      }
+    },
+    {
+      "seq": 13,
+      "generation": 1,
+      "at": "2026-12-19T14:00:00.000Z",
+      "kind": "action.approved",
+      "action_id": "A-1039",
+      "detail": {
+        "by": "policy",
+        "amount_cents": 21400,
+        "reserved": true
+      }
+    },
+    {
+      "seq": 14,
+      "generation": 1,
+      "at": "2026-12-19T14:00:00.000Z",
+      "kind": "seed.line_returned_elsewhere",
+      "action_id": null,
+      "detail": {
+        "line_id": "88-4762-4",
+        "note": "synthetic seed: a return recorded outside this gate"
+      }
+    },
+    {
+      "seq": 15,
+      "generation": 1,
+      "at": "2026-12-19T14:00:00.000Z",
+      "kind": "action.proposed",
+      "action_id": "A-1040",
+      "detail": {
+        "run_id": "R-08",
+        "ticket_id": "T-5508",
+        "operation": "credit",
+        "account_id": "ACCT-2290",
+        "line_id": "88-4770-F",
+        "amount_cents": 8640,
+        "needs_person": false
+      }
+    },
+    {
+      "seq": 16,
+      "generation": 1,
+      "at": "2026-12-19T14:00:00.000Z",
+      "kind": "action.approved",
+      "action_id": "A-1040",
+      "detail": {
+        "by": "policy",
+        "amount_cents": 8640,
+        "reserved": true
+      }
+    },
+    {
+      "seq": 17,
+      "generation": 1,
+      "at": "2026-12-19T14:00:00.000Z",
+      "kind": "action.proposed",
+      "action_id": "A-1041",
+      "detail": {
+        "run_id": "R-09",
+        "ticket_id": "T-5511",
+        "operation": "credit",
+        "account_id": "ACCT-1186",
+        "line_id": "88-4783-1",
+        "amount_cents": 190000,
+        "needs_person": true
+      }
+    },
+    {
+      "seq": 18,
+      "generation": 1,
+      "at": "2026-12-19T14:00:00.000Z",
+      "kind": "action.proposed",
+      "action_id": "A-1042",
+      "detail": {
+        "run_id": "R-10",
+        "ticket_id": "T-5517",
+        "operation": "credit",
+        "account_id": "ACCT-4471",
+        "line_id": "88-4841-3",
+        "amount_cents": 124000,
+        "needs_person": true
+      }
+    },
+    {
+      "seq": 19,
+      "generation": 1,
+      "at": "2026-12-19T14:00:00.000Z",
+      "kind": "action.proposed",
+      "action_id": "A-1043",
+      "detail": {
+        "run_id": "R-11",
+        "ticket_id": "T-5519",
+        "operation": "return_credit",
+        "account_id": "ACCT-3317",
+        "line_id": "88-4857-1",
+        "amount_cents": 61250,
+        "needs_person": true
+      }
+    },
+    {
+      "seq": 20,
+      "generation": 1,
+      "at": "2026-12-19T14:00:00.000Z",
+      "kind": "worker.started",
+      "action_id": null,
+      "detail": {
+        "worker_run_id": 1,
+        "instance": "w-01",
+        "pid": 1001,
+        "start_ticks": 1001
+      }
+    },
+    {
+      "seq": 21,
+      "generation": 1,
+      "at": "2026-12-19T14:00:00.000Z",
+      "kind": "action.applied",
+      "action_id": "A-1033",
+      "detail": {
+        "receipt": "applied",
+        "entry_no": 1,
+        "amount_cents": 4210,
+        "account_id": "ACCT-2290",
+        "worker_run_id": 1
+      }
+    },
+    {
+      "seq": 22,
+      "generation": 1,
+      "at": "2026-12-19T14:00:00.000Z",
+      "kind": "action.applied",
+      "action_id": "A-1034",
+      "detail": {
+        "receipt": "applied",
+        "entry_no": 2,
+        "amount_cents": 31800,
+        "account_id": "ACCT-1186",
+        "worker_run_id": 1
+      }
+    },
+    {
+      "seq": 23,
+      "generation": 1,
+      "at": "2026-12-19T14:00:00.000Z",
+      "kind": "action.applied",
+      "action_id": "A-1036",
+      "detail": {
+        "receipt": "applied",
+        "entry_no": 3,
+        "amount_cents": 7525,
+        "account_id": "ACCT-3317",
+        "worker_run_id": 1
+      }
+    },
+    {
+      "seq": 24,
+      "generation": 1,
+      "at": "2026-12-19T14:00:00.000Z",
+      "kind": "action.applied",
+      "action_id": "A-1037",
+      "detail": {
+        "receipt": "applied",
+        "entry_no": 4,
+        "amount_cents": 26000,
+        "account_id": "ACCT-2290",
+        "worker_run_id": 1
+      }
+    },
+    {
+      "seq": 25,
+      "generation": 1,
+      "at": "2026-12-19T14:00:00.000Z",
+      "kind": "action.domain_conflict",
+      "action_id": "A-1039",
+      "detail": {
+        "receipt": "rejected_domain_conflict",
+        "reason": "line_already_returned",
+        "worker_run_id": 1
+      }
+    },
+    {
+      "seq": 26,
+      "generation": 1,
+      "at": "2026-12-19T14:00:00.000Z",
+      "kind": "action.applied",
+      "action_id": "A-1040",
+      "detail": {
+        "receipt": "applied",
+        "entry_no": 5,
+        "amount_cents": 8640,
+        "account_id": "ACCT-2290",
+        "worker_run_id": 1
+      }
+    },
+    {
+      "seq": 27,
+      "generation": 1,
+      "at": "2026-12-19T14:00:00.000Z",
+      "kind": "action.approved",
+      "action_id": "A-1035",
+      "detail": {
+        "by": "visitor",
+        "amount_cents": 105000,
+        "reserved": true
+      }
+    },
+    {
+      "seq": 28,
+      "generation": 1,
+      "at": "2026-12-19T14:00:00.000Z",
+      "kind": "action.applied",
+      "action_id": "A-1035",
+      "detail": {
+        "receipt": "applied",
+        "entry_no": 6,
+        "amount_cents": 105000,
+        "account_id": "ACCT-4471",
+        "worker_run_id": 1
+      }
+    },
+    {
+      "seq": 29,
+      "generation": 1,
+      "at": "2026-12-19T14:00:00.000Z",
+      "kind": "action.approved",
+      "action_id": "A-1038",
+      "detail": {
+        "by": "visitor",
+        "amount_cents": 64000,
+        "reserved": true
+      }
+    },
+    {
+      "seq": 30,
+      "generation": 1,
+      "at": "2026-12-19T14:00:00.000Z",
+      "kind": "action.applied",
+      "action_id": "A-1038",
+      "detail": {
+        "receipt": "applied",
+        "entry_no": 7,
+        "amount_cents": 64000,
+        "account_id": "ACCT-1186",
+        "worker_run_id": 1
+      }
+    },
+    {
+      "seq": 31,
+      "generation": 1,
+      "at": "2026-12-19T14:00:00.000Z",
+      "kind": "action.rejected",
+      "action_id": "A-1041",
+      "detail": {
+        "by": "visitor",
+        "at_approval": false
+      }
+    }
+  ]
+}

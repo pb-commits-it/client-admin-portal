@@ -1,0 +1,76 @@
+{
+  "schema": "portal.replay-pins.v1",
+  "replay_base": "/support/shadow-replay-harness/",
+  "gate_api_base": "/support/durable-approval-gate/api/v1/",
+  "session_endpoint": "/session/",
+  "bundles_index": {
+    "path": "bundles/latest.json",
+    "sha256": "4466a778ac4bdb20a19eccd7fad80f15f64e0063617f49501f5347533a8b4ea0",
+    "bytes": 2113
+  },
+  "comparison": {
+    "path": "comparisons/latest.json",
+    "sha256": "326098f2394771b532199442a085d50685d939209fee141e7048b3473f2c2c39",
+    "bytes": 3191
+  },
+  "commitments": {
+    "path": "commitments/pre-replay.json",
+    "sha256": "7681f8557dffec8b479b587a6ce7300062c22bfb213ca02c3fb32b747464881f",
+    "bytes": 4070
+  },
+  "policy": {
+    "id": "support-policy.v1",
+    "sha256": "26c4399f7ccf2b47cc7e509ffcc37d9e20f37888f7af7b194c0b23a68373f195",
+    "bytes": 340,
+    "threshold_cents": 50000,
+    "threshold_inclusive": true,
+    "return_window_days": 30,
+    "currency": "USD",
+    "operations": [
+      "credit",
+      "return"
+    ]
+  },
+  "seed": {
+    "name": "client-a-support-desk",
+    "version": 1,
+    "sha256": "325d99148049631f44b38e45c6074311975c9be458d7cc4a582bcf3061d3caba"
+  },
+  "models": [
+    {
+      "model_id": "Qwen3-14B",
+      "params": "14.8B",
+      "quantization": "Q4_K_M",
+      "vram_mib": 9808,
+      "median_s": "2.35 s",
+      "bundle_dir": "bundles/27f381008b36600216b47896da23775a8f3b2afd8ec53cc978714afe62fa494b",
+      "manifest_sha256": "27f381008b36600216b47896da23775a8f3b2afd8ec53cc978714afe62fa494b",
+      "release_sha256": "325b3167709fe8aa7d0cda5cfe0e4387253b9dd9605bb5106c4c8b884e0b7ebd"
+    },
+    {
+      "model_id": "Mistral-Nemo-Instruct-2407",
+      "params": "12B",
+      "quantization": "Q4_K_M",
+      "vram_mib": 8388,
+      "median_s": "3.61 s",
+      "bundle_dir": "bundles/4762b6ed6dc9d7e88365cb8648f6521f9bd7763660e518adccb60b1a996e3d5d",
+      "manifest_sha256": "4762b6ed6dc9d7e88365cb8648f6521f9bd7763660e518adccb60b1a996e3d5d",
+      "release_sha256": "ed2c796075f18bb35906b186a7e0dcd46ecf27320f51df3c3b288ea478a178cd"
+    },
+    {
+      "model_id": "Qwen3-8B",
+      "params": "8.2B",
+      "quantization": "Q4_K_M",
+      "vram_mib": 5932,
+      "median_s": "1.73 s",
+      "bundle_dir": "bundles/236da7c002d0cd3f03c1938a92e70f956d369e8fd185727b11806da40d405cbb",
+      "manifest_sha256": "236da7c002d0cd3f03c1938a92e70f956d369e8fd185727b11806da40d405cbb",
+      "release_sha256": "98b321e027a21ff8091eb939a9d70dabcb130edee8a0fe8f9ffdeeac3b398d26"
+    }
+  ],
+  "walkthrough": {
+    "bundle_dir": "bundles/abdbb142a0a642b11e380a667a11d1d732bf5182f68159aadcb8095eae85dddd",
+    "manifest_sha256": "abdbb142a0a642b11e380a667a11d1d732bf5182f68159aadcb8095eae85dddd",
+    "release_sha256": "9fdae14d838e6874a8d6411c41d27d7e5a115b72f9994f2f7462a722fe0218a1"
+  }
+}
