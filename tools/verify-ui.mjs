@@ -178,6 +178,7 @@ async function runInteractiveChecks(browser, upstream, failures, outDir) {
     () => /Sandbox connected: gen 1/.test(document.querySelector('[data-prov="gate-headline"]')?.textContent ?? ''),
     { timeout: 5000 },
   );
+  await page.waitForSelector('[data-action="approve-selected"]:not([disabled])', { timeout: 5000 });
   await page.click('[data-action="approve-selected"]');
   await page.waitForFunction(
     () => document.querySelector('[data-fact="gate.applied_display"]')?.textContent?.trim() === '$3,711.75',
