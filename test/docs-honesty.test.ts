@@ -88,4 +88,41 @@ describe('README.md, docs/case-study-draft.md, and public-text honesty invariant
       expect(checked).toBeGreaterThanOrEqual(9);
     }
   });
+
+  it('enforces complete W1-W6 multi-label breakdowns, exact ambig/W6 ticket facts, loopback connected scope, fail-closed SSE digest note, deployment tense, and 0.99-1.00 Lighthouse range', () => {
+    const readme = readFileSync(join(ROOT, 'README.md'), 'utf8');
+    const casestudy = readFileSync(join(ROOT, 'docs/case-study-draft.md'), 'utf8');
+
+    for (const doc of [readme, casestudy]) {
+      expect(doc).toContain(
+        '36 wrong, all sub-$500 (ambiguity guesses W5=30, duplicates W4=13, wrong ID/line W3=6, split W6=4; W1=0, W2=0; a ticket can carry more than one code)',
+      );
+      expect(doc).toContain(
+        'None of the three models resolved any of the 30 ambiguous tickets: Qwen3-14B and Qwen3-8B guessed on all 30, while Mistral-Nemo guessed on 9 and missed 21',
+      );
+      expect(doc).toContain('T-0277');
+      expect(doc).toContain('SO-776941-1');
+      expect(doc).toContain('SO-872506-1');
+      expect(doc).toContain('$252.00');
+      expect(doc).toContain('$504.00');
+      expect(doc).toContain('T-0036');
+      expect(doc).toContain('T-0119');
+      expect(doc).toContain('T-0138');
+      expect(doc).toContain('T-0140');
+      expect(doc).toContain(
+        "Connected mode is exercised in this repository against a loopback mock of Project 7's API v1 and Project 10's bundles; it has not yet run against a deployed Project 7 service",
+      );
+      expect(doc.toLowerCase()).toContain(
+        'built to be served as static files at `/support/client-admin-portal/` (not deployed yet; `deploy/nginx/client-admin-portal.conf` is a draft configuration',
+      );
+      expect(doc).toContain('empty `payload_digest` and cannot be approved until page reload or sandbox reset');
+      expect(doc).not.toContain('duplicate-line split');
+    }
+
+    expect(readme).toContain('W5=20, ineligible W1=14, duplicates W4=14, wrong ID/line W3=5, wrong amount W2=4, split W6=4');
+    expect(readme).toContain('W5=39, ineligible W1=37, wrong ID/line W3=25, wrong amount W2=2, duplicates W4=1, split W6=1');
+    expect(casestudy).toContain('| Unattended `< $500.00` `W5` | Unattended `< $500.00` `W6` |');
+    expect(casestudy).toContain('local Lighthouse `0.99`–`1.00` performance');
+    expect(casestudy).not.toContain('local Lighthouse `0.95`–`1.00`');
+  });
 });
